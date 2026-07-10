@@ -1,10 +1,12 @@
 package com.roguelike.sim;
 
+import com.roguelike.combat.Combat;
 import com.roguelike.entity.CharClass;
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.Player;
 import com.roguelike.entity.Race;
 import com.roguelike.game.Game;
+import com.roguelike.game.MessageLog;
 import com.roguelike.item.Armor;
 import com.roguelike.item.Consumable;
 import com.roguelike.item.Item;
@@ -36,6 +38,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * finds, learns spell tomes it qualifies for, quaffs healing/mana potions when
  * low, and descends until it dies or defeats the final boss on floor 10.
  *
+ * <p>Combat is resolved by the <em>real</em> engine ({@link Combat#attack}) rather
+ * than a copy, and engagements are driven by the game's <b>action economy</b>: each
+ * side acts on a clock advanced by its speed (player move/spell speed, weapon speed,
+ * monster move/attack speed), so a faster actor gets more turns — exactly as in the
+ * played game. A throwaway {@link MessageLog} (actually {@code null}) means no
+ * message strings are built, keeping the headless run fast.
+ *
  * <p>Nothing is rendered; combos run in parallel for speed. Run count per combo
  * is {@value #DEFAULT_RUNS} by default, overridable with {@code -Dsim.runs=N}.
  */
@@ -45,7 +54,10 @@ class DungeonSimulationTest {
     private static final int MAX_DEPTH = 10;
     private static final int MAP_W = Game.MAP_WIDTH;
     private static final int MAP_H = Game.MAP_HEIGHT;
-    private static final int DUEL_ROUND_CAP = 2000;
+    /** Safety cap on individual actions in one duel (each side's attack is one action). */
+    private static final int DUEL_ACTION_CAP = 4000;
+    /** No message log in the sim: Combat.attack accepts null and skips string-building. */
+    private static final MessageLog NO_LOG = null;
 
     @Test
     void simulateAllRaceClassCombos() {
@@ -124,55 +136,74 @@ class DungeonSimulationTest {
     }
 
     /**
-     * Full engagement: a ranged "kiting" phase (spell/bow attacks while the
-     * monster closes the distance) followed by a melee phase once it reaches
-     * you. Returns true if the monster was slain and the player still lives.
+     * Full engagement, resolved on the game's action economy. First an optional
+     * kiting phase (free ranged fire while a melee monster closes the gap), then a
+     * melee phase where both trade blows. Each side acts whenever its clock is not
+     * ahead of the other's, and each action advances that clock by its speed, so a
+     * faster actor (lower speed) gets more turns — a slow bow lets a quick monster
+     * strike more often. Combat itself is the real {@link Combat#attack}. Returns
+     * true if the monster was slain and the player still lives.
      */
     private boolean engage(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
-        // Ranged monsters shoot back from afar, so there is no free kiting window
-        // against them — go straight to the trading loop.
-        if (!m.isRanged()) {
-            int free = kiteRounds(p);
-            for (int i = 0; i < free && m.isAlive() && p.isAlive(); i++) {
-                if (!rangedAction(p, m, st, foes, r, depth)) break; // out of spells/ammo -> let it close
-                // Imperfect kite: terrain, timing and other monsters occasionally let it land a blow.
-                if (RNG.chance(0.18)) resolveAttack(m, p);
-                p.tickStatuses();
-                m.tickStatuses();
-                if (p.isAlive() && p.getHp() < p.getMaxHp() * 0.4 && st.healPotions > 0) {
-                    p.heal(30);
-                    st.healPotions--;
+        boolean caster = p.getCharClass().isSpellcaster();
+        double pClock = 0, mClock = 0;
+
+        // Kiting: fire while a melee monster crosses the gap. Ranged monsters shoot
+        // back from afar, so there is no free window against them.
+        boolean canKite = !m.isRanged() && (p.usesRangedWeapon() || (caster && hasAnyDamageSpell(p)));
+        if (canKite) {
+            int steps = RNG.between(4, 8); // tiles the monster must close under fire
+            while (steps > 0 && m.isAlive() && p.isAlive()) {
+                if (pClock <= mClock) {
+                    double cost = rangedAction(p, m, st, foes, r, depth);
+                    if (cost <= 0) break; // out of ammo/mana -> let it close, then melee
+                    pClock += cost;
+                    p.tickStatuses();
+                    healIfLow(p, st);
+                    // Imperfect kite: terrain/other foes occasionally let it snatch a blow.
+                    if (RNG.chance(0.12)) Combat.attack(m, p, NO_LOG);
+                } else {
+                    mClock += m.moveSpeed(); // one closing step
+                    steps--;
                 }
             }
         }
-        return meleeDuel(p, m, st, foes, r, depth);
-    }
 
-    /** Toe-to-toe once the monster is adjacent (casters still cast if they can). */
-    private boolean meleeDuel(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
-        boolean caster = p.getCharClass().isSpellcaster();
-        int rounds = 0;
-        while (m.isAlive() && p.isAlive() && rounds++ < DUEL_ROUND_CAP) {
-            if (caster && p.getMp() == 0 && st.manaPotions > 0) {
-                p.restoreMana(25);
-                st.manaPotions--;
-            }
-            if (!(caster && castDamageSpell(p, m, foes, r, depth))) {
-                resolveAttack(p, m);
-            }
-            if (!m.isAlive()) break;
-
-            resolveAttack(m, p);
-
-            p.tickStatuses();
-            m.tickStatuses();
-
-            if (p.isAlive() && p.getHp() < p.getMaxHp() * 0.4 && st.healPotions > 0) {
-                p.heal(30);
-                st.healPotions--;
+        // Melee: adjacent, trading blows by the economy.
+        int guard = 0;
+        while (m.isAlive() && p.isAlive() && guard++ < DUEL_ACTION_CAP) {
+            if (pClock <= mClock) {
+                if (caster && p.getMp() == 0 && st.manaPotions > 0) { p.restoreMana(25); st.manaPotions--; }
+                double cost;
+                if (caster && castDamageSpell(p, m, foes, r, depth)) {
+                    cost = p.getCharClass().spellSpeed;
+                } else {
+                    Combat.attack(p, m, NO_LOG);
+                    cost = weaponCost(p);
+                }
+                pClock += cost;
+                p.tickStatuses();
+                healIfLow(p, st);
+            } else {
+                Combat.attack(m, p, NO_LOG);
+                mClock += m.attackSpeed();
+                m.tickStatuses();
             }
         }
         return !m.isAlive() && p.isAlive();
+    }
+
+    /** The equipped weapon's attack cost in action-economy units; 1.0 if unarmed. */
+    private double weaponCost(Player p) {
+        Weapon w = p.getEquipment().getWeapon();
+        return w != null ? w.getSpeed() : 1.0;
+    }
+
+    private void healIfLow(Player p, SimState st) {
+        if (p.isAlive() && p.getHp() < p.getMaxHp() * 0.4 && st.healPotions > 0) {
+            p.heal(30);
+            st.healPotions--;
+        }
     }
 
     private void slay(Player p, Monster m, ComboResult r, int depth) {
@@ -180,31 +211,24 @@ class DungeonSimulationTest {
         p.gainXp(m.getXpReward()); // level up as in the real game (raises HP/MP/stats)
     }
 
-    /** How many free ranged rounds this character gets before a melee monster closes. */
-    private int kiteRounds(Player p) {
-        boolean bow = p.usesRangedWeapon();
-        boolean spell = p.getCharClass().isSpellcaster() && hasAnyDamageSpell(p);
-        if (!bow && !spell) return 0;                 // pure melee: no kiting
-        int base = RNG.between(3, 6);                 // distance the monster must cover
-        int bonus = bow ? RNG.between(3, 6)           // a bow has endless ammo -> more backpedalling
-                        : RNG.between(1, 4);          // a spell kiter is limited by mana
-        return base + bonus;
-    }
-
-    /** A single ranged action: cast (topping up mana if needed) or loose an arrow. */
-    private boolean rangedAction(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
+    /**
+     * One ranged action (cast a damage spell, topping up mana if needed, else loose
+     * an arrow). Returns the action-time cost it consumed, or 0 if the player could
+     * not act (no mana and no ranged weapon).
+     */
+    private double rangedAction(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
         if (p.getCharClass().isSpellcaster() && hasAnyDamageSpell(p)) {
             if (!hasAffordableDamageSpell(p) && st.manaPotions > 0) {
                 p.restoreMana(25);
                 st.manaPotions--;
             }
-            if (castDamageSpell(p, m, foes, r, depth)) return true;
+            if (castDamageSpell(p, m, foes, r, depth)) return p.getCharClass().spellSpeed;
         }
         if (p.usesRangedWeapon()) {
-            resolveAttack(p, m);
-            return true;
+            Combat.attack(p, m, NO_LOG);
+            return weaponCost(p);
         }
-        return false;
+        return 0;
     }
 
     private boolean hasAnyDamageSpell(Player p) {
@@ -219,31 +243,6 @@ class DungeonSimulationTest {
 
     private static boolean isDamageSpell(Spell s) {
         return s.kind == Spell.Kind.DAMAGE || s.kind == Spell.Kind.DRAIN || s.kind == Spell.Kind.POISON;
-    }
-
-    /** Faithful to Combat.attack, minus the on-screen messages, for speed. */
-    private void resolveAttack(com.roguelike.entity.Entity attacker, com.roguelike.entity.Entity defender) {
-        int roll = RNG.roll(1, 20) + attacker.attackPower();
-        if (roll < 10 + defender.defensePower()) return; // miss
-        boolean crit = (roll - attacker.attackPower()) == 20;
-        int dmg = attacker.rollDamage();
-        if (crit) dmg *= 2;
-        defender.damage(dmg);
-        if (!defender.isAlive()) return;
-
-        if (attacker instanceof Monster mon) {
-            switch (mon.getTrait()) {
-                case POISON -> defender.applyPoison(4);
-                case CONFUSE -> { if (RNG.chance(0.4)) defender.applyConfusion(3); }
-                case FIRE -> defender.damage(RNG.roll(1, 3));
-                default -> { }
-            }
-        } else if (attacker instanceof Player pl) {
-            Weapon w = pl.getEquipment().getWeapon();
-            if (w != null && w.getDamageType() == com.roguelike.item.DamageType.POISON) {
-                defender.applyPoison(4);
-            }
-        }
     }
 
     private boolean castDamageSpell(Player p, Monster target, List<Monster> foes, ComboResult r, int depth) {

@@ -60,14 +60,15 @@ It prints, per race/class combo: **average floor of death**, **number of dungeon
 wins**, and the **most popular weapon among winning runs**; plus, for **each
 floor**, the monster with the most kills as a percentage of that floor's kills.
 
-The combat model includes **kiting**: ranged and spellcasting classes get a
-window of spell/bow attacks while a melee monster closes the distance (bounded
-by mana/ammo and imperfect positioning), then trade blows in melee. As a result
-**Rangers dominate** (Halflings especially), nimble bow/thrown-weapon skirmishers
-(Assassin, Monk, Bard, Rogue) do well, tanky melee (Knight/Barbarian) grind
-deep, and casters improve markedly — though the squishiest arcanists
-(Sorcerer, Necromancer) still struggle to convert their mana-limited burst into
-wins.
+The simulation resolves combat with the **same code the real game uses**
+(`Combat.attack`) and on the **same action economy** — every action costs time by
+its speed, so slow heavy weapons and bows trade fewer blows than fast daggers and
+thrown weapons. There's a **kiting** phase (ranged/spell classes fire while a melee
+monster closes the gap, with the number of free shots governed by the speed clock)
+followed by a melee trade. Because the sim now mirrors the real turn economy, its
+win rates track the played game — currently a fairly flat field where fast
+thrown-weapon skirmishers (Assassins especially) and Halflings do best, slow
+weapons underperform, and no single build runs away with it.
 
 ---
 
@@ -78,6 +79,13 @@ wins.
 3. **Choose a class** — Up/Down (or `a`–`o`), then **Enter**. Classes marked `*`
    can cast spells.
 4. Explore, fight, loot, and find the down-stairs (`>`) on each level.
+
+Turns run on an **action economy**: every action takes *time* according to a
+speed (≈1.0). Your movement uses your class speed, spells your class's spell
+speed, and attacks your **weapon's** speed; monsters have their own move and
+attack speeds. A faster (lower-speed) actor gets more turns — so a slow heavy
+weapon or bow may let a quick monster strike twice between your blows. Your
+speeds show in the sidebar; a monster's show when you **look** (`l`) at it.
 
 ### Controls
 

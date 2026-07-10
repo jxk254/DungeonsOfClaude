@@ -12,10 +12,12 @@ public class Weapon extends Item {
     private final DamageType damageType;
     private final boolean ranged;
     private final boolean twoHanded;
+    /** Time an attack with this weapon costs, in action-economy units (~1.0). */
+    private final double speed;
 
     public Weapon(String id, String name, char glyph, Color color, String description, int value,
                   int minDepth, int diceCount, int diceSides, int bonus, DamageType damageType,
-                  boolean ranged, boolean twoHanded) {
+                  boolean ranged, boolean twoHanded, double speed) {
         super(id, name, glyph, color, description, value, minDepth);
         this.diceCount = diceCount;
         this.diceSides = diceSides;
@@ -23,6 +25,7 @@ public class Weapon extends Item {
         this.damageType = damageType;
         this.ranged = ranged;
         this.twoHanded = twoHanded;
+        this.speed = speed;
     }
 
     public int rollDamage() {
@@ -39,6 +42,7 @@ public class Weapon extends Item {
     public DamageType getDamageType() { return damageType; }
     public boolean isRanged() { return ranged; }
     public boolean isTwoHanded() { return twoHanded; }
+    public double getSpeed() { return speed; }
 
     /** Attack reach in tiles: 1 for melee, longer for ranged weapons. */
     public int range() {

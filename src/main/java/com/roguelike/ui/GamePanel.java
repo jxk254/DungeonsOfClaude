@@ -364,6 +364,11 @@ public class GamePanel extends JPanel {
         textCol(g, col, row++, String.format("STR %2d   DEX %2d", player.effStrength(), player.effDexterity()), TEXT);
         textCol(g, col, row++, String.format("INT %2d   CON %2d", player.effIntelligence(), player.effConstitution()), TEXT);
         textCol(g, col, row++, "Attack  +" + player.attackPower() + "   Def " + player.defensePower(), TEXT);
+        CharClass pcc = player.getCharClass();
+        Weapon pw = player.getEquipment().getWeapon();
+        String spd = String.format("Spd: mv %.1f  atk %.1f", pcc.moveSpeed, pw != null ? pw.getSpeed() : 1.0);
+        if (pcc.isSpellcaster()) spd += String.format("  cast %.1f", pcc.spellSpeed);
+        textCol(g, col, row++, spd, DIM);
         row++;
 
         var eq = player.getEquipment();

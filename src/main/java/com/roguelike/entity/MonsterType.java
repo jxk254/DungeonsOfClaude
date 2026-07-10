@@ -49,10 +49,15 @@ public final class MonsterType {
     public final int minDepth;
     /** Deepest floor this monster may spawn on (1-10); it fades out past this. */
     public final int maxDepth;
+    /** Time a move costs, in action-economy units (~1.0). */
+    public final double moveSpeed;
+    /** Time an attack costs, in action-economy units (~1.0). */
+    public final double attackSpeed;
 
     private MonsterType(String id, String name, char glyph, Color color, int maxHp, int attack,
                         int defense, int diceCount, int diceSides, int damageBonus,
-                        DamageType damageType, int xp, Trait trait, boolean boss, int minDepth, int maxDepth) {
+                        DamageType damageType, int xp, Trait trait, boolean boss, int minDepth, int maxDepth,
+                        double moveSpeed, double attackSpeed) {
         this.id = id;
         this.name = name;
         this.glyph = glyph;
@@ -69,6 +74,8 @@ public final class MonsterType {
         this.boss = boss;
         this.minDepth = minDepth;
         this.maxDepth = maxDepth;
+        this.moveSpeed = moveSpeed;
+        this.attackSpeed = attackSpeed;
     }
 
     static {
@@ -84,7 +91,8 @@ public final class MonsterType {
                     DamageType.valueOf(GameData.str(o, "damageType")),
                     GameData.intVal(o, "xp"), Trait.valueOf(GameData.str(o, "trait")),
                     GameData.boolVal(o, "boss"), GameData.intVal(o, "minDepth"),
-                    o.containsKey("maxDepth") ? GameData.intVal(o, "maxDepth") : 10));
+                    o.containsKey("maxDepth") ? GameData.intVal(o, "maxDepth") : 10,
+                    GameData.doubleOr(o, "moveSpeed", 1.0), GameData.doubleOr(o, "attackSpeed", 1.0)));
         }
     }
 

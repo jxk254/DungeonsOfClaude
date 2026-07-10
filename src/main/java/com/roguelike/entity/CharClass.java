@@ -41,12 +41,17 @@ public final class CharClass {
     public final LevelStat levelUpStat;
     /** If true, this class favours a ranged weapon (kiting) even without spells. */
     public final boolean prefersRanged;
+    /** Time a move / general action costs, in action-economy units (~1.0). */
+    public final double moveSpeed;
+    /** Time casting a spell costs, in action-economy units (~1.0). */
+    public final double spellSpeed;
     public final String description;
 
     private CharClass(String id, String displayName, int strBonus, int dexBonus, int intBonus, int conBonus,
                       int hpBase, int hpPerLevel, int mpBase, int mpPerLevel,
                       String startingWeapon, String startingArmor, List<String> startingSpells,
-                      LevelStat levelUpStat, boolean prefersRanged, String description) {
+                      LevelStat levelUpStat, boolean prefersRanged, double moveSpeed, double spellSpeed,
+                      String description) {
         this.id = id;
         this.displayName = displayName;
         this.strBonus = strBonus;
@@ -62,6 +67,8 @@ public final class CharClass {
         this.startingSpells = startingSpells;
         this.levelUpStat = levelUpStat;
         this.prefersRanged = prefersRanged;
+        this.moveSpeed = moveSpeed;
+        this.spellSpeed = spellSpeed;
         this.description = description;
     }
 
@@ -80,7 +87,9 @@ public final class CharClass {
                     GameData.intVal(o, "mpBase"), GameData.intVal(o, "mpPerLevel"),
                     GameData.str(o, "weapon"), GameData.str(o, "armor"),
                     GameData.strList(o, "spells"),
-                    levelUp, prefersRanged, GameData.str(o, "description"));
+                    levelUp, prefersRanged,
+                    GameData.doubleOr(o, "moveSpeed", 1.0), GameData.doubleOr(o, "spellSpeed", 1.0),
+                    GameData.str(o, "description"));
             BY_ID.put(id, cc);
             ORDER.add(cc);
         }
