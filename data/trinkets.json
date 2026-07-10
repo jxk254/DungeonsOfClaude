@@ -1,0 +1,14 @@
+[
+  {"id": "ring_warrior", "name": "Ring of the Warrior", "color": "#E8C86A", "slot": "RING", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 1, "def": 1, "value": 55, "minDepth": 3},
+  {"id": "ring_protection", "name": "Ring of Protection", "color": "#D8D8E0", "slot": "RING", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 0, "def": 2, "value": 60, "minDepth": 3},
+  {"id": "ring_slaying", "name": "Ring of Slaying", "color": "#D8D8E0", "slot": "RING", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 2, "def": 0, "value": 60, "minDepth": 3},
+  {"id": "ring_evasion", "name": "Ring of Evasion", "color": "#D8D8E0", "slot": "RING", "str": 0, "dex": 1, "int": 0, "con": 0, "atk": 0, "def": 1, "value": 60, "minDepth": 4},
+  {"id": "ring_strength", "name": "Ring of Strength", "color": "#E8C86A", "slot": "RING", "str": 2, "dex": 0, "int": 0, "con": 0, "atk": 0, "def": 0, "value": 70, "minDepth": 4},
+  {"id": "ring_dexterity", "name": "Ring of Dexterity", "color": "#E8C86A", "slot": "RING", "str": 0, "dex": 2, "int": 0, "con": 0, "atk": 0, "def": 0, "value": 70, "minDepth": 4},
+  {"id": "ring_intellect", "name": "Ring of Intellect", "color": "#C08CFF", "slot": "RING", "str": 0, "dex": 0, "int": 2, "con": 0, "atk": 0, "def": 0, "value": 70, "minDepth": 4},
+  {"id": "amulet_warding", "name": "Amulet of Warding", "color": "#8FD8FF", "slot": "AMULET", "str": 0, "dex": 1, "int": 0, "con": 0, "atk": 0, "def": 2, "value": 90, "minDepth": 5},
+  {"id": "amulet_guardian", "name": "Amulet of the Guardian", "color": "#D8D8E0", "slot": "AMULET", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 0, "def": 3, "value": 90, "minDepth": 5},
+  {"id": "amulet_slaying", "name": "Amulet of Slaying", "color": "#FF6A3C", "slot": "AMULET", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 3, "def": 0, "value": 90, "minDepth": 5},
+  {"id": "amulet_magi", "name": "Amulet of the Magi", "color": "#C08CFF", "slot": "AMULET", "str": 0, "dex": 0, "int": 3, "con": 0, "atk": 0, "def": 0, "value": 90, "minDepth": 5},
+  {"id": "amulet_vigor", "name": "Amulet of Vigor", "color": "#E8C86A", "slot": "AMULET", "str": 1, "dex": 0, "int": 0, "con": 2, "atk": 0, "def": 0, "value": 100, "minDepth": 6}
+]

@@ -1,0 +1,208 @@
+package com.roguelike.entity;
+
+import com.roguelike.item.Armor;
+import com.roguelike.item.Equipment;
+import com.roguelike.item.Inventory;
+import com.roguelike.item.Item;
+import com.roguelike.item.ItemRegistry;
+import com.roguelike.item.Weapon;
+import com.roguelike.magic.Spell;
+import com.roguelike.magic.SpellBook;
+import com.roguelike.util.RNG;
+
+import java.awt.Color;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The hero. Built from a {@link Race} + {@link CharClass}. */
+public class Player extends Entity {
+
+    private final Race race;
+    private final CharClass charClass;
+    private final Stats stats;
+
+    private int level = 1;
+    private int xp = 0;
+    private int gold = 0;
+
+    private int mp;
+    private int maxMp;
+
+    private final Equipment equipment = new Equipment();
+    private final Inventory inventory = new Inventory();
+    private final List<Spell> spells = new ArrayList<>();
+
+    public Player(String name, Race race, CharClass charClass) {
+        super(name, '@', new Color(0xFFFFFF), 1);
+        this.race = race;
+        this.charClass = charClass;
+
+        int base = 10;
+        this.stats = new Stats(
+                base + race.strMod + charClass.strBonus,
+                base + race.dexMod + charClass.dexBonus,
+                base + race.intMod + charClass.intBonus,
+                base + race.conMod + charClass.conBonus);
+
+        // Derived pools.
+        this.maxHp = charClass.hpBase + statMod(stats.constitution) + 4;
+        this.hp = maxHp;
+        this.maxMp = charClass.isSpellcaster()
+                ? charClass.mpBase + statMod(stats.intelligence)
+                : 0;
+        this.mp = maxMp;
+
+        // Starting gear.
+        equipment.equip(ItemRegistry.weapon(charClass.startingWeapon));
+        equipment.equip(ItemRegistry.armor(charClass.startingArmor));
+        for (String spellId : charClass.startingSpells) {
+            spells.add(SpellBook.get(spellId));
+        }
+
+        // A couple of starting supplies.
+        inventory.add(ItemRegistry.get("potion_heal"));
+        inventory.add(ItemRegistry.get("potion_heal"));
+        if (charClass.isSpellcaster()) {
+            inventory.add(ItemRegistry.get("potion_mana"));
+        }
+        gold = RNG.between(10, 30);
+    }
+
+    public static int statMod(int stat) {
+        return Math.floorDiv(stat - 10, 2);
+    }
+
+    public Race getRace() { return race; }
+    public CharClass getCharClass() { return charClass; }
+    public Stats getStats() { return stats; }
+    public int getLevel() { return level; }
+    public int getXp() { return xp; }
+    public int getGold() { return gold; }
+    public void addGold(int amount) { gold += amount; }
+    public int getMp() { return mp; }
+    public int getMaxMp() { return maxMp; }
+    public Equipment getEquipment() { return equipment; }
+    public Inventory getInventory() { return inventory; }
+    public List<Spell> getSpells() { return spells; }
+
+    public boolean knowsSpell(Spell spell) { return spells.contains(spell); }
+
+    /** Learn a spell if not already known. Returns false if it was already known. */
+    public boolean learnSpell(Spell spell) {
+        if (spells.contains(spell)) return false;
+        spells.add(spell);
+        return true;
+    }
+
+    public int xpToNext() {
+        return 20 * level;
+    }
+
+    public void restoreMana(int amount) {
+        mp = Math.min(maxMp, mp + amount);
+    }
+
+    public boolean spendMana(int amount) {
+        if (mp < amount) return false;
+        mp -= amount;
+        return true;
+    }
+
+    public void buffStrength(int amount) { stats.strength += amount; }
+    public void buffDexterity(int amount) { stats.dexterity += amount; }
+    public void buffIntelligence(int amount) { stats.intelligence += amount; }
+
+    public void boostMaxHp(int amount) { maxHp += amount; hp += amount; }
+    public void boostMaxMp(int amount) { maxMp += amount; mp += amount; }
+
+    // Constitution granted by trinkets adds to the max HP pool. Recomputed
+    // whenever equipment changes so the bonus is applied and removed cleanly.
+    private int trinketHpBonus = 0;
+
+    public void refreshEquipmentBonuses() {
+        int target = equipment.trinketCon() * 3; // +3 max HP per point of CON from trinkets
+        int delta = target - trinketHpBonus;
+        trinketHpBonus = target;
+        maxHp += delta;
+        hp += delta;
+        if (hp > maxHp) hp = maxHp;
+        if (hp < 1) hp = 1;
+    }
+
+    // Effective attributes = base stats + bonuses from equipped trinkets.
+    public int effStrength() { return stats.strength + equipment.trinketStr(); }
+    public int effDexterity() { return stats.dexterity + equipment.trinketDex(); }
+    public int effIntelligence() { return stats.intelligence + equipment.trinketInt(); }
+    public int effConstitution() { return stats.constitution + equipment.trinketCon(); }
+
+    public boolean usesRangedWeapon() {
+        Weapon w = equipment.getWeapon();
+        return w != null && w.isRanged();
+    }
+
+    /** The stat modifier that governs the equipped weapon. */
+    private int weaponMod() {
+        return usesRangedWeapon() ? statMod(effDexterity()) : statMod(effStrength());
+    }
+
+    @Override
+    public int attackPower() {
+        return weaponMod() + (level - 1) + 2 + equipment.trinketAttack();
+    }
+
+    @Override
+    public int defensePower() {
+        int dexBonus = Math.max(0, statMod(effDexterity()));
+        return equipment.totalDefense() + dexBonus;
+    }
+
+    @Override
+    public int rollDamage() {
+        Weapon w = equipment.getWeapon();
+        int base = (w != null) ? w.rollDamage() : RNG.roll(1, 2);
+        return Math.max(1, base + weaponMod());
+    }
+
+    /** Returns true if a level-up occurred (possibly several). */
+    public boolean gainXp(int amount) {
+        xp += amount;
+        boolean leveled = false;
+        while (xp >= xpToNext()) {
+            xp -= xpToNext();
+            levelUp();
+            leveled = true;
+        }
+        return leveled;
+    }
+
+    private void levelUp() {
+        level++;
+        int hpGain = charClass.hpPerLevel + Math.max(0, statMod(stats.constitution));
+        maxHp += hpGain;
+        hp += hpGain; // heal by the amount gained
+        if (charClass.isSpellcaster()) {
+            int mpGain = charClass.mpPerLevel + Math.max(0, statMod(stats.intelligence));
+            maxMp += mpGain;
+            mp += mpGain;
+        }
+        // Every other level, a small attribute bump in the class's key stat.
+        if (level % 2 == 0) {
+            switch (charClass) {
+                case MAGE, SORCERER, WARLOCK, NECROMANCER, DRUID, CLERIC -> stats.intelligence++;
+                case ROGUE, ASSASSIN, RANGER, BARD, MONK -> stats.dexterity++;
+                default -> stats.strength++;
+            }
+        }
+    }
+
+    /** Full-heal used when descending stairs feels too generous; used sparingly. */
+    public void fullHeal() {
+        hp = maxHp;
+        mp = maxMp;
+    }
+
+    public void restBetweenLevels() {
+        heal(maxHp / 4);
+        restoreMana(maxMp / 4);
+    }
+}

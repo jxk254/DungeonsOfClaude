@@ -1,0 +1,105 @@
+package com.roguelike.entity;
+
+import com.roguelike.item.DamageType;
+import com.roguelike.util.GameData;
+
+import java.awt.Color;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Immutable template describing a kind of monster. Concrete {@link Monster}
+ * instances are spawned from these.
+ *
+ * <p>Definitions are loaded at runtime from {@code data/monsters.json} (see
+ * {@link GameData}), so the bestiary can be modded without touching code. Each
+ * monster carries a {@code minDepth} (1-10): the shallowest floor it may be
+ * spawned on, so dangerous monsters cannot appear too early.
+ */
+public final class MonsterType {
+
+    /** Special behaviours layered on top of basic melee. */
+    public enum Trait {
+        NONE,      // ordinary melee attacker
+        RANGED,    // can attack from a distance
+        POISON,    // inflicts poison on hit
+        CONFUSE,   // can confuse the victim on hit
+        REGEN,     // regenerates health each turn
+        FIRE       // deals fire damage on hit
+    }
+
+    private static final Map<String, MonsterType> TYPES = new LinkedHashMap<>();
+
+    public final String id;
+    public final String name;
+    public final char glyph;
+    public final Color color;
+    public final int maxHp;
+    public final int attack;
+    public final int defense;
+    public final int diceCount;
+    public final int diceSides;
+    public final int damageBonus;
+    public final DamageType damageType;
+    public final int xp;
+    public final Trait trait;
+    public final boolean boss;
+    public final int minDepth;
+    /** Theme names this monster may spawn in, in addition to any code roster (may be empty). */
+    public final List<String> themes;
+
+    private MonsterType(String id, String name, char glyph, Color color, int maxHp, int attack,
+                        int defense, int diceCount, int diceSides, int damageBonus,
+                        DamageType damageType, int xp, Trait trait, boolean boss, int minDepth,
+                        List<String> themes) {
+        this.id = id;
+        this.name = name;
+        this.glyph = glyph;
+        this.color = color;
+        this.maxHp = maxHp;
+        this.attack = attack;
+        this.defense = defense;
+        this.diceCount = diceCount;
+        this.diceSides = diceSides;
+        this.damageBonus = damageBonus;
+        this.damageType = damageType;
+        this.xp = xp;
+        this.trait = trait;
+        this.boss = boss;
+        this.minDepth = minDepth;
+        this.themes = themes;
+    }
+
+    static {
+        for (Map<String, Object> o : GameData.load("monsters")) {
+            String id = GameData.str(o, "id");
+            String glyph = GameData.str(o, "glyph");
+            TYPES.put(id, new MonsterType(
+                    id, GameData.str(o, "name"),
+                    glyph.isEmpty() ? '?' : glyph.charAt(0),
+                    Color.decode(GameData.str(o, "color")),
+                    GameData.intVal(o, "hp"), GameData.intVal(o, "attack"), GameData.intVal(o, "defense"),
+                    GameData.intVal(o, "dice"), GameData.intVal(o, "sides"), GameData.intVal(o, "bonus"),
+                    DamageType.valueOf(GameData.str(o, "damageType")),
+                    GameData.intVal(o, "xp"), Trait.valueOf(GameData.str(o, "trait")),
+                    GameData.boolVal(o, "boss"), GameData.intVal(o, "minDepth"),
+                    GameData.strList(o, "themes")));
+        }
+    }
+
+    public static MonsterType get(String id) {
+        MonsterType t = TYPES.get(id);
+        if (t == null) throw new IllegalArgumentException("Unknown monster id: " + id);
+        return t;
+    }
+
+    public static Collection<MonsterType> all() {
+        return TYPES.values();
+    }
+
+    public static int count() {
+        return TYPES.size();
+    }
+}

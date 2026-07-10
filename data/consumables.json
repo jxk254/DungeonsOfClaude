@@ -1,0 +1,21 @@
+[
+  {"id": "potion_heal", "name": "Potion of Healing", "color": "#FF5C7A", "effect": "HEAL", "magnitude": 15, "value": 20, "minDepth": 1},
+  {"id": "potion_mana", "name": "Potion of Mana", "color": "#5C8CFF", "effect": "RESTORE_MANA", "magnitude": 25, "value": 25, "minDepth": 1},
+  {"id": "potion_cure", "name": "Antidote", "color": "#7CD05A", "effect": "CURE_POISON", "magnitude": 0, "value": 15, "minDepth": 1},
+  {"id": "potion_curing", "name": "Potion of Curing", "color": "#FF5C7A", "effect": "HEAL", "magnitude": 25, "value": 30, "minDepth": 2},
+  {"id": "potion_greatheal", "name": "Potion of Greater Healing", "color": "#FF5C7A", "effect": "HEAL", "magnitude": 40, "value": 45, "minDepth": 3},
+  {"id": "potion_strength", "name": "Potion of Strength", "color": "#FF9C3C", "effect": "STRENGTH", "magnitude": 1, "value": 90, "minDepth": 4},
+  {"id": "potion_dexterity", "name": "Potion of Dexterity", "color": "#9CFF6A", "effect": "DEXTERITY", "magnitude": 1, "value": 90, "minDepth": 4},
+  {"id": "potion_intellect", "name": "Potion of Intellect", "color": "#C08CFF", "effect": "INTELLECT", "magnitude": 1, "value": 90, "minDepth": 4},
+  {"id": "potion_vitality", "name": "Potion of Vitality", "color": "#FF4A6A", "effect": "MAX_HP", "magnitude": 8, "value": 110, "minDepth": 5},
+  {"id": "potion_wisdom", "name": "Potion of Wisdom", "color": "#6ABFFF", "effect": "MAX_MP", "magnitude": 8, "value": 110, "minDepth": 5},
+  {"id": "potion_fullheal", "name": "Elixir of Life", "color": "#FF5C7A", "effect": "FULL_HEAL", "magnitude": 0, "value": 120, "minDepth": 6},
+  {"id": "potion_experience", "name": "Potion of Experience", "color": "#E8C86A", "effect": "EXPERIENCE", "magnitude": 30, "value": 130, "minDepth": 6},
+  {"id": "scroll_blink", "name": "Scroll of Blinking", "color": "#EDE3C8", "effect": "TELEPORT", "magnitude": 0, "value": 20, "minDepth": 1},
+  {"id": "scroll_map", "name": "Scroll of Magic Mapping", "color": "#EDE3C8", "effect": "MAGIC_MAP", "magnitude": 0, "value": 25, "minDepth": 1},
+  {"id": "scroll_teleport", "name": "Scroll of Teleportation", "color": "#EDE3C8", "effect": "TELEPORT", "magnitude": 0, "value": 30, "minDepth": 2},
+  {"id": "scroll_lightning", "name": "Scroll of Lightning", "color": "#EDE3C8", "effect": "LIGHTNING_SCROLL", "magnitude": 25, "value": 40, "minDepth": 3},
+  {"id": "scroll_fireball", "name": "Scroll of Fireball", "color": "#EDE3C8", "effect": "FIREBALL_SCROLL", "magnitude": 30, "value": 45, "minDepth": 4},
+  {"id": "scroll_fear", "name": "Scroll of Fear", "color": "#EDE3C8", "effect": "FEAR", "magnitude": 0, "value": 35, "minDepth": 4},
+  {"id": "scroll_torment", "name": "Scroll of Torment", "color": "#EDE3C8", "effect": "TORMENT", "magnitude": 0, "value": 55, "minDepth": 6}
+]
