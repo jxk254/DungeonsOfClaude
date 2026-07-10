@@ -29,6 +29,11 @@ public class Game {
     public static final int MAP_WIDTH = 72;
     public static final int MAP_HEIGHT = 34;
 
+    /** The eight movement directions (orthogonal + diagonal), used by autoexplore. */
+    private static final int[][] DIRS8 = {
+            {0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}
+    };
+
     private final MessageLog log = new MessageLog();
     private final Player player;
 
@@ -116,7 +121,8 @@ public class Game {
             case '>' -> descend();
             case 'i' -> { if (!player.getInventory().isEmpty()) mode = Mode.INVENTORY;
                           else log.add("Your pack is empty.", MessageLog.DEFAULT); }
-            case 'z', 'c' -> openSpellbook();
+            case 'c' -> openSpellbook();
+            case 'z' -> autoExplore();
             case 'f' -> fireRangedWeapon();
             case 'l' -> beginLook();
             case '?' -> mode = Mode.HELP;
@@ -319,6 +325,136 @@ public class Game {
         if (t == TileType.STAIRS_DOWN) {
             log.add("A staircase leads down. Press > to descend.", MessageLog.SYSTEM);
         }
+    }
+
+    // ---- autoexplore ----------------------------------------------------
+    /**
+     * Travel toward the nearest unexplored area, one step at a time, taking a
+     * real turn per move (so monsters act). Halts the moment an enemy or a
+     * previously-unseen item comes into view, or when nothing reachable is left
+     * to explore. Each step runs a breadth-first search over known-walkable
+     * tiles (8-directional, so diagonals are used) for the shortest route to the
+     * nearest "frontier" — an explored tile bordering the unknown.
+     */
+    private void autoExplore() {
+        if (player.isConfused()) {
+            log.add("You are too disoriented to explore carefully.", MessageLog.WARN);
+            return;
+        }
+        Monster inSight = nearestVisibleMonster();
+        if (inSight != null) {
+            log.add("Not while the " + inSight.getName() + " is in sight.", MessageLog.WARN);
+            return;
+        }
+        // Items already visible are ignored, so pressing z again walks past them.
+        java.util.Set<Long> knownItems = visibleItemKeys();
+
+        int maxSteps = level.width * level.height * 2;
+        boolean movedAny = false;
+        String stop = null;
+        for (int i = 0; i < maxSteps; i++) {
+            int[] dir = stepTowardUnexplored();
+            if (dir == null) {
+                stop = movedAny ? "You have explored everything you can reach here."
+                                : "There is nothing left to explore here.";
+                break;
+            }
+            int px = player.getX(), py = player.getY();
+            movePlayer(dir[0], dir[1]);
+            if (mode == Mode.DEAD || mode == Mode.VICTORY) return;
+            if (player.getX() == px && player.getY() == py) { // blocked unexpectedly
+                stop = "Your way is blocked.";
+                break;
+            }
+            movedAny = true;
+
+            Monster spotted = nearestVisibleMonster();
+            if (spotted != null) {
+                stop = "You spot the " + spotted.getName() + " and stop.";
+                break;
+            }
+            Item item = firstNewVisibleItem(knownItems);
+            if (item != null) {
+                stop = "You spot " + item.getName() + " nearby and stop.";
+                break;
+            }
+        }
+        log.add(stop == null ? "Autoexplore stops." : stop, MessageLog.SYSTEM);
+    }
+
+    private long cellKey(int x, int y) {
+        return (long) y * level.width + x;
+    }
+
+    private java.util.Set<Long> visibleItemKeys() {
+        java.util.Set<Long> keys = new java.util.HashSet<>();
+        for (int y = 0; y < level.height; y++) {
+            for (int x = 0; x < level.width; x++) {
+                if (level.isVisible(x, y) && level.itemAt(x, y) != null) keys.add(cellKey(x, y));
+            }
+        }
+        return keys;
+    }
+
+    private Item firstNewVisibleItem(java.util.Set<Long> ignore) {
+        for (int y = 0; y < level.height; y++) {
+            for (int x = 0; x < level.width; x++) {
+                if (level.isVisible(x, y) && level.itemAt(x, y) != null && !ignore.contains(cellKey(x, y))) {
+                    return level.itemAt(x, y);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * BFS from the player over known-walkable, monster-free tiles for the
+     * nearest frontier. Returns the first step {dx,dy} of the shortest path to
+     * it, or null if none is reachable (level fully explored).
+     */
+    private int[] stepTowardUnexplored() {
+        int w = level.width, h = level.height;
+        int sx = player.getX(), sy = player.getY();
+        boolean[][] seen = new boolean[h][w];
+        int[][] fromX = new int[h][w];
+        int[][] fromY = new int[h][w];
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        queue.add(new int[]{sx, sy});
+        seen[sy][sx] = true;
+        int[] goal = null;
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            int cx = c[0], cy = c[1];
+            if ((cx != sx || cy != sy) && isFrontier(cx, cy)) { goal = c; break; }
+            for (int[] d : DIRS8) {
+                int nx = cx + d[0], ny = cy + d[1];
+                if (!level.inBounds(nx, ny) || seen[ny][nx]) continue;
+                if (!level.isExplored(nx, ny) || !level.isWalkable(nx, ny)) continue;
+                if (level.monsterAt(nx, ny) != null) continue;
+                seen[ny][nx] = true;
+                fromX[ny][nx] = cx;
+                fromY[ny][nx] = cy;
+                queue.add(new int[]{nx, ny});
+            }
+        }
+        if (goal == null) return null;
+        int gx = goal[0], gy = goal[1];
+        while (!(fromX[gy][gx] == sx && fromY[gy][gx] == sy)) {
+            int px = fromX[gy][gx], py = fromY[gy][gx];
+            gx = px;
+            gy = py;
+        }
+        return new int[]{gx - sx, gy - sy};
+    }
+
+    /** An explored, walkable tile adjacent to at least one still-unexplored tile. */
+    private boolean isFrontier(int x, int y) {
+        if (!level.isWalkable(x, y)) return false;
+        for (int[] d : DIRS8) {
+            int nx = x + d[0], ny = y + d[1];
+            if (level.inBounds(nx, ny) && !level.isExplored(nx, ny)) return true;
+        }
+        return false;
     }
 
     private void onMonsterKilled(Monster m) {
@@ -566,7 +702,7 @@ public class Game {
     }
 
     private void handleSpellbookKey(int code, char lc) {
-        if (code == KeyEvent.VK_ESCAPE || lc == 'z' || lc == 'c') { mode = Mode.NORMAL; return; }
+        if (code == KeyEvent.VK_ESCAPE) { mode = Mode.NORMAL; return; }
         int index = lc - 'a';
         List<Spell> spells = player.getSpells();
         if (index < 0 || index >= spells.size()) return;

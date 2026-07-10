@@ -9,8 +9,8 @@
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>ASCII Roguelike</name>
-    <description>A complete 10-level ASCII roguelike with 5 races, 15 classes, weapons, spells and 50+ monsters.</description>
+    <name>Dungeons of Claude</name>
+    <description>Dungeons of Claude - a complete 10-level ASCII roguelike with 5 races, 15 classes, weapons, spells and 50+ monsters.</description>
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>

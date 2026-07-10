@@ -187,10 +187,11 @@ public class Player extends Entity {
         }
         // Every other level, a small attribute bump in the class's key stat.
         if (level % 2 == 0) {
-            switch (charClass) {
-                case MAGE, SORCERER, WARLOCK, NECROMANCER, DRUID, CLERIC -> stats.intelligence++;
-                case ROGUE, ASSASSIN, RANGER, BARD, MONK -> stats.dexterity++;
-                default -> stats.strength++;
+            switch (charClass.levelUpStat) {
+                case INT -> stats.intelligence++;
+                case DEX -> stats.dexterity++;
+                case CON -> stats.constitution++;
+                case STR -> stats.strength++;
             }
         }
     }

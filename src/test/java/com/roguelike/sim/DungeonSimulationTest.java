@@ -52,8 +52,8 @@ class DungeonSimulationTest {
         int runs = Integer.getInteger("sim.runs", DEFAULT_RUNS);
 
         List<Combo> combos = new ArrayList<>();
-        for (Race race : Race.values()) {
-            for (CharClass cc : CharClass.values()) {
+        for (Race race : Race.all()) {
+            for (CharClass cc : CharClass.all()) {
                 combos.add(new Combo(race, cc));
             }
         }
@@ -306,7 +306,7 @@ class DungeonSimulationTest {
     private void equipBestWeapon(Player p, SimState st) {
         // Rangers and spellcasters want a ranged weapon so they can kite (casters
         // fall back to a bow once mana runs out); everyone else takes raw damage.
-        boolean prefersRanged = p.getCharClass() == CharClass.RANGER || p.getCharClass().isSpellcaster();
+        boolean prefersRanged = p.getCharClass().prefersRanged || p.getCharClass().isSpellcaster();
         Weapon best = null;
         double bestScore = -1;
         for (Weapon w : st.ownedWeapons) {
@@ -373,8 +373,8 @@ class DungeonSimulationTest {
         sb.append("----------------------------------------------------------------------------\n");
 
         results.stream()
-                .sorted(Comparator.comparing((ComboResult r) -> r.combo.race.name())
-                        .thenComparing(r -> r.combo.cc.name()))
+                .sorted(Comparator.comparing((ComboResult r) -> r.combo.race.displayName)
+                        .thenComparing(r -> r.combo.cc.displayName))
                 .forEach(r -> {
                     String avgDeath = r.deaths == 0 ? "n/a"
                             : String.format("%.2f", (double) r.deathFloorSum / r.deaths);

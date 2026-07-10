@@ -1,6 +1,6 @@
-# ASCII Roguelike — *A Dungeon of Ten Depths*
+# Dungeons of Claude
 
-A complete, self-contained roguelike written in **Java 21** with a Swing-rendered
+A complete, self-contained ASCII roguelike written in **Java 21** with a Swing-rendered
 ASCII interface. Descend ten themed dungeon levels, choosing from **5 races** and
 **15 classes**, wielding an arsenal of weapons and spells against **70 monster
 types** — culminating in a fight against the Ancient Red Dragon.
@@ -88,7 +88,8 @@ wins.
 | `.` | Wait a turn |
 | `g` | Pick up item under you |
 | `i` | Open inventory (then a letter to use/equip) |
-| `z` or `c` | Open spellbook (then a letter to cast) |
+| `c` | Open spellbook (then a letter to cast) |
+| `z` | **Auto-explore** — travel toward unexplored areas, stopping at any enemy or item |
 | `f` | **Fire** your equipped ranged weapon at a target |
 | `l` | **Look** — move a cursor to inspect any tile |
 | `?` | Show the full list of key commands |
@@ -98,7 +99,7 @@ wins.
 | `Esc` | Cancel current menu/targeting/look |
 | `R` | Restart (on the death/victory screen) |
 
-Move into a monster to attack it in melee. Ranged attacks (`f`), spells (`z`) and
+Move into a monster to attack it in melee. Ranged attacks (`f`), spells (`c`) and
 offensive scrolls open a targeting cursor — the nearest visible enemy is
 auto-selected; nudge the `*` with the movement keys, `Tab` to cycle targets, and
 press `f`/`Enter` to loose. A bow/crossbow reaches 8 tiles; thrown weapons and
@@ -131,14 +132,16 @@ Press `Esc` (or `l` again) to stop looking. Looking never consumes a turn.
 - **15 classes**: Warrior, Knight, Barbarian, Paladin, Ranger, Rogue, Assassin,
   Monk, Bard, Mage, Sorcerer, Warlock, Necromancer, Druid, Cleric — with unique
   stat growth, starting gear and spells.
-- **10 hand-themed levels**, changing both scenery/tiles *and* monster rosters:
+- **10 hand-themed levels**, changing the scenery/tiles as you descend:
   the Dungeon → Caves → Crypt → Deep Forest → Sunken Swamp → Ice Caverns →
-  Molten Depths → Ancient Ruins → the Abyss → the Dragon's Lair.
+  Molten Depths → Ancient Ruins → the Abyss → the Dragon's Lair. (Themes are
+  cosmetic; which monsters appear is set by each monster's minimum floor.)
 - **70 monster types** with per-monster stats and special traits (poison, ranged,
-  confusion, regeneration, fire). Each has a **minimum floor** too, so dangerous
-  monsters never spawn too early; difficulty scales with depth.
-- **154 distinct items** (roster inspired by DCSS, NetHack and Angband):
-  - **56 weapons** — daggers, swords, axes, polearms, maces, thrown & ranged
+  confusion, regeneration, fire). Each has a **depth band** (minimum and maximum
+  floor), and that alone decides where it spawns, so dangerous monsters never
+  appear too early and weak ones fade out as you descend; difficulty scales with depth.
+- **155 distinct items** (roster inspired by DCSS, NetHack and Angband):
+  - **57 weapons** — daggers, swords, axes, polearms, maces, thrown & ranged
     weapons, caster implements, and rare elemental/demonic/holy blades.
   - **34 armour pieces** across six slots — body armour (rags to dragon
     scales), shields, helmets, gloves, boots and cloaks.

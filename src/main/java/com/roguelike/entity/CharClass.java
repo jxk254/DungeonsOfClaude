@@ -1,57 +1,30 @@
 package com.roguelike.entity;
 
-/**
- * The fifteen playable classes. Each defines attribute bonuses, hit/mana
- * progression, starting equipment and a starting spell list (spell ids that
- * resolve against {@link com.roguelike.magic.SpellBook}).
- */
-public enum CharClass {
-    WARRIOR("Warrior", 3, 1, 0, 2, 12, 6, 0, 0,
-            "longsword", "chain", new String[]{},
-            "A master of arms. Tremendous durability, no magic."),
-    KNIGHT("Knight", 2, 0, 0, 3, 13, 6, 0, 0,
-            "longsword", "plate", new String[]{},
-            "An armoured champion. The toughest body in the dungeon."),
-    BARBARIAN("Barbarian", 4, 1, -1, 3, 14, 7, 0, 0,
-            "battleaxe", "leather", new String[]{},
-            "A savage berserker. Enormous health and crushing blows."),
-    PALADIN("Paladin", 3, 0, 1, 2, 11, 5, 4, 2,
-            "mace", "chain", new String[]{"heal", "smite"},
-            "A holy warrior blending steel and divine light."),
-    RANGER("Ranger", 1, 2, 1, 1, 9, 4, 3, 2,
-            "bow", "leather", new String[]{"frostbite"},
-            "A hunter of the wilds, deadly at range."),
-    ROGUE("Rogue", 1, 4, 0, 1, 8, 4, 0, 0,
-            "dagger", "leather", new String[]{},
-            "A nimble cutthroat who strikes hard from the shadows."),
-    ASSASSIN("Assassin", 1, 4, 1, 0, 8, 4, 3, 1,
-            "dagger", "leather", new String[]{"poisoncloud"},
-            "A silent killer wielding blade and venom."),
-    MONK("Monk", 2, 3, 1, 2, 10, 4, 3, 2,
-            "staff", "robe", new String[]{"heal"},
-            "A disciplined martial artist. Fast, tough, unarmoured."),
-    BARD("Bard", 1, 3, 2, 1, 8, 4, 4, 3,
-            "rapier", "leather", new String[]{"confusion", "heal"},
-            "A charming trickster mixing song, steel and spell."),
-    MAGE("Mage", 0, 1, 4, 1, 6, 3, 10, 8,
-            "staff", "robe", new String[]{"firebolt", "magicmissile", "frostbite"},
-            "A scholar of the arcane. Devastating spells, frail body."),
-    SORCERER("Sorcerer", 0, 1, 4, 1, 6, 4, 12, 9,
-            "wand", "robe", new String[]{"fireball", "lightning"},
-            "A born wielder of raw elemental power."),
-    WARLOCK("Warlock", 1, 0, 4, 2, 7, 4, 9, 7,
-            "staff", "robe", new String[]{"drainlife", "poisoncloud"},
-            "A pact-bound caster who feeds on the life of foes."),
-    NECROMANCER("Necromancer", 0, 0, 4, 2, 6, 4, 11, 9,
-            "staff", "robe", new String[]{"drainlife", "icestorm"},
-            "A master of death magic and decay."),
-    DRUID("Druid", 1, 2, 3, 2, 8, 4, 6, 4,
-            "staff", "leather", new String[]{"frostbite", "heal"},
-            "A guardian of nature commanding frost and growth."),
-    CLERIC("Cleric", 2, 0, 3, 2, 9, 5, 6, 4,
-            "mace", "chain", new String[]{"heal", "greaterheal", "smite"},
-            "A devout healer and banisher of the undead.");
+import com.roguelike.util.GameData;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A playable class. Each defines attribute bonuses, hit/mana progression,
+ * starting equipment and a starting spell list (spell ids that resolve against
+ * {@link com.roguelike.magic.SpellBook}).
+ *
+ * <p>Definitions are loaded at runtime from {@code data/classes.json} (see
+ * {@link GameData}), so new classes can be added or tweaked without recompiling.
+ * The load order in the file is the order shown on the class-select screen.
+ */
+public final class CharClass {
+
+    /** Which attribute gets the every-other-level bump. */
+    public enum LevelStat { STR, DEX, INT, CON }
+
+    private static final Map<String, CharClass> BY_ID = new LinkedHashMap<>();
+    private static final List<CharClass> ORDER = new ArrayList<>();
+
+    public final String id;
     public final String displayName;
     public final int strBonus;
     public final int dexBonus;
@@ -63,13 +36,18 @@ public enum CharClass {
     public final int mpPerLevel;
     public final String startingWeapon;
     public final String startingArmor;
-    public final String[] startingSpells;
+    public final List<String> startingSpells;
+    /** Attribute raised every other level. */
+    public final LevelStat levelUpStat;
+    /** If true, this class favours a ranged weapon (kiting) even without spells. */
+    public final boolean prefersRanged;
     public final String description;
 
-    CharClass(String displayName, int strBonus, int dexBonus, int intBonus, int conBonus,
-              int hpBase, int hpPerLevel, int mpBase, int mpPerLevel,
-              String startingWeapon, String startingArmor, String[] startingSpells,
-              String description) {
+    private CharClass(String id, String displayName, int strBonus, int dexBonus, int intBonus, int conBonus,
+                      int hpBase, int hpPerLevel, int mpBase, int mpPerLevel,
+                      String startingWeapon, String startingArmor, List<String> startingSpells,
+                      LevelStat levelUpStat, boolean prefersRanged, String description) {
+        this.id = id;
         this.displayName = displayName;
         this.strBonus = strBonus;
         this.dexBonus = dexBonus;
@@ -82,7 +60,48 @@ public enum CharClass {
         this.startingWeapon = startingWeapon;
         this.startingArmor = startingArmor;
         this.startingSpells = startingSpells;
+        this.levelUpStat = levelUpStat;
+        this.prefersRanged = prefersRanged;
         this.description = description;
+    }
+
+    static {
+        for (Map<String, Object> o : GameData.load("classes")) {
+            String id = GameData.str(o, "id");
+            LevelStat levelUp = o.containsKey("levelUpStat")
+                    ? LevelStat.valueOf(GameData.str(o, "levelUpStat"))
+                    : LevelStat.STR;
+            boolean prefersRanged = o.containsKey("prefersRanged") && GameData.boolVal(o, "prefersRanged");
+            CharClass cc = new CharClass(
+                    id, GameData.str(o, "name"),
+                    GameData.intVal(o, "str"), GameData.intVal(o, "dex"),
+                    GameData.intVal(o, "int"), GameData.intVal(o, "con"),
+                    GameData.intVal(o, "hpBase"), GameData.intVal(o, "hpPerLevel"),
+                    GameData.intVal(o, "mpBase"), GameData.intVal(o, "mpPerLevel"),
+                    GameData.str(o, "weapon"), GameData.str(o, "armor"),
+                    GameData.strList(o, "spells"),
+                    levelUp, prefersRanged, GameData.str(o, "description"));
+            BY_ID.put(id, cc);
+            ORDER.add(cc);
+        }
+        if (ORDER.isEmpty()) {
+            throw new IllegalStateException("No classes defined in classes.json");
+        }
+    }
+
+    public static CharClass get(String id) {
+        CharClass cc = BY_ID.get(id);
+        if (cc == null) throw new IllegalArgumentException("Unknown class id: " + id);
+        return cc;
+    }
+
+    /** All classes, in definition order (as shown on the selection screen). */
+    public static List<CharClass> all() {
+        return List.copyOf(ORDER);
+    }
+
+    public static int count() {
+        return ORDER.size();
     }
 
     public boolean isSpellcaster() {

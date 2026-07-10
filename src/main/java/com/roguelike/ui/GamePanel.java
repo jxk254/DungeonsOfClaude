@@ -77,8 +77,8 @@ public class GamePanel extends JPanel {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) screen = Screen.RACE_SELECT;
                 if (e.getKeyCode() == KeyEvent.VK_ESCAPE) System.exit(0);
             }
-            case RACE_SELECT -> handleSelect(e, Race.values().length, true);
-            case CLASS_SELECT -> handleSelect(e, CharClass.values().length, false);
+            case RACE_SELECT -> handleSelect(e, Race.count(), true);
+            case CLASS_SELECT -> handleSelect(e, CharClass.count(), false);
             case PLAYING -> handlePlayKey(e);
         }
         repaint();
@@ -104,7 +104,7 @@ public class GamePanel extends JPanel {
 
     private void startGame() {
         Player player = new Player("Adventurer",
-                Race.values()[raceIndex], CharClass.values()[classIndex]);
+                Race.all().get(raceIndex), CharClass.all().get(classIndex));
         game = new Game(player);
         screen = Screen.PLAYING;
     }
@@ -185,18 +185,23 @@ public class GamePanel extends JPanel {
     // ---- title ----------------------------------------------------------
     private void drawTitle(Graphics2D g) {
         String[] art = {
-                "  ____                        _ _ _         ",
-                " |  _ \\ ___   __ _ _   _  ___| (_) | _____  ",
-                " | |_) / _ \\ / _` | | | |/ _ \\ | | |/ / _ \\ ",
-                " |  _ < (_) | (_| | |_| |  __/ | |   <  __/ ",
-                " |_| \\_\\___/ \\__, |\\__,_|\\___|_|_|_|\\_\\___| ",
-                "             |___/                          "
+                " ____                                         ",
+                "|  _ \\ _   _ _ __   __ _  ___  ___  _ __  ___ ",
+                "| | | | | | | '_ \\ / _` |/ _ \\/ _ \\| '_ \\/ __|",
+                "| |_| | |_| | | | | (_| |  __/ (_) | | | \\__ \\",
+                "|____/ \\__,_|_| |_|\\__, |\\___|\\___/|_| |_|___/",
+                "                   |___/                      ",
+                "        __    ____ _                 _        ",
+                "  ___  / _|  / ___| | __ _ _   _  __| | ___   ",
+                " / _ \\| |_  | |   | |/ _` | | | |/ _` |/ _ \\  ",
+                "| (_) |  _| | |___| | (_| | |_| | (_| |  __/  ",
+                " \\___/|_|    \\____|_|\\__,_|\\__,_|\\__,_|\\___|  "
         };
         int startY = 6 * CELL_H;
         for (int i = 0; i < art.length; i++) {
             centerString(g, art[i], startY + i * (CELL_H + 4), titleFont, HILITE);
         }
-        centerString(g, "A Dungeon of Ten Depths", startY + art.length * (CELL_H + 4) + 20, uiFont, TEXT);
+        centerString(g, "A roguelike descent through ten themed depths", startY + art.length * (CELL_H + 4) + 20, uiFont, TEXT);
         centerString(g, "5 Races  -  15 Classes  -  50+ Monsters  -  Spells & Steel",
                 startY + art.length * (CELL_H + 4) + 44, uiFont, DIM);
 
@@ -216,18 +221,18 @@ public class GamePanel extends JPanel {
     private void drawRaceSelect(Graphics2D g) {
         centerString(g, "Choose your RACE", 3 * CELL_H, titleFont, HILITE);
         centerString(g, "(Up/Down to move, a-e or Enter to choose)", 4 * CELL_H, uiFont, DIM);
-        Race[] races = Race.values();
+        List<Race> races = Race.all();
         int top = 6;
-        for (int i = 0; i < races.length; i++) {
-            Race r = races[i];
+        for (int i = 0; i < races.size(); i++) {
+            Race r = races.get(i);
             boolean sel = i == raceIndex;
             String line = (char) ('a' + i) + ") " + r.displayName;
             Color c = sel ? HILITE : TEXT;
             if (sel) { g.setColor(new Color(0x22252E)); g.fillRect(6 * CELL_W, (top + i * 2) * CELL_H - 2, 30 * CELL_W, CELL_H + 4); }
             textCol(g, 7, top + i * 2, (sel ? "> " : "  ") + line, c);
         }
-        Race r = races[raceIndex];
-        int dtop = top + races.length * 2 + 2;
+        Race r = races.get(raceIndex);
+        int dtop = top + races.size() * 2 + 2;
         textCol(g, 7, dtop, r.description, TEXT);
         textCol(g, 7, dtop + 2, String.format("STR %+d   DEX %+d   INT %+d   CON %+d",
                 r.strMod, r.dexMod, r.intMod, r.conMod), MessageLog.SYSTEM);
@@ -236,17 +241,17 @@ public class GamePanel extends JPanel {
     private void drawClassSelect(Graphics2D g) {
         centerString(g, "Choose your CLASS", 2 * CELL_H, titleFont, HILITE);
         centerString(g, "(Up/Down to move, a-o or Enter to choose, Esc to go back)", 3 * CELL_H, uiFont, DIM);
-        CharClass[] classes = CharClass.values();
+        List<CharClass> classes = CharClass.all();
         int top = 5;
-        for (int i = 0; i < classes.length; i++) {
-            CharClass cc = classes[i];
+        for (int i = 0; i < classes.size(); i++) {
+            CharClass cc = classes.get(i);
             boolean sel = i == classIndex;
             String line = (char) ('a' + i) + ") " + cc.displayName + (cc.isSpellcaster() ? " *" : "");
             Color c = sel ? HILITE : TEXT;
             if (sel) { g.setColor(new Color(0x22252E)); g.fillRect(4 * CELL_W, (top + i) * CELL_H - 2, 26 * CELL_W, CELL_H + 2); }
             textCol(g, 5, top + i, (sel ? "> " : "  ") + line, c);
         }
-        CharClass cc = classes[classIndex];
+        CharClass cc = classes.get(classIndex);
         int rx = 34;
         textCol(g, rx, top, cc.displayName, HILITE);
         textCol(g, rx, top + 2, cc.description, TEXT);
@@ -258,7 +263,7 @@ public class GamePanel extends JPanel {
                 : "No spellcasting", MessageLog.MAGIC);
         textCol(g, rx, top + 9, "Weapon: " + cc.startingWeapon, TEXT);
         textCol(g, rx, top + 10, "Armour: " + cc.startingArmor, TEXT);
-        if (cc.startingSpells.length > 0) {
+        if (!cc.startingSpells.isEmpty()) {
             textCol(g, rx, top + 11, "Spells: " + String.join(", ", cc.startingSpells), MessageLog.MAGIC);
         }
         textCol(g, rx, top + 13, "* = spellcaster", DIM);
@@ -386,7 +391,7 @@ public class GamePanel extends JPanel {
         // controls
         row = 40;
         textCol(g, col, row++, "Move: arrows/hjk/6 yubn", DIM);
-        textCol(g, col, row++, "g pick  i pack  z spell", DIM);
+        textCol(g, col, row++, "g pick  i pack  c cast  z auto", DIM);
         textCol(g, col, row++, "f fire  l look  > descend", DIM);
         textCol(g, col, row++, ". wait  ? commands  Esc cancel", DIM);
     }
@@ -513,7 +518,8 @@ public class GamePanel extends JPanel {
                 {"~", "ACTIONS"},
                 {"g", "Pick up the item beneath you"},
                 {"i", "Open inventory (letter to use/equip)"},
-                {"z  or  c", "Open spellbook (letter to cast)"},
+                {"c", "Open spellbook (letter to cast)"},
+                {"z", "Auto-explore (stops at any enemy or item)"},
                 {"f", "Fire equipped ranged weapon (bow, etc.)"},
                 {"l", "Look around — inspect any tile"},
                 {">", "Descend the stairs (when on >)"},

@@ -1,8 +1,8 @@
 # Game data files (moddable)
 
-These JSON files define the game's **items and spells**. Edit them to add,
-remove or tweak content — no code changes or recompiling needed. Changes take
-effect the next time you launch the game.
+These JSON files define the game's **items, spells, monsters, playable races and
+playable classes**. Edit them to add, remove or tweak content — no code changes
+or recompiling needed. Changes take effect the next time you launch the game.
 
 ## How loading works
 
@@ -40,9 +40,12 @@ FIREBALL_SCROLL FEAR TORMENT`. (Names containing "Scroll" render as `?`, others 
 `attack`, `defense`, `dice`, `sides`, `bonus` (its attack damage = roll
 `dice`×`sides` + `bonus`), `damageType`, `xp` (awarded when slain), `trait`
 (`NONE RANGED POISON CONFUSE REGEN FIRE`), `boss` (bool), `minDepth` (1-10,
-shallowest floor it may spawn on — keeps dangerous monsters off early floors).
-Which monsters appear on which themed floor is still chosen by the level theme,
-but a monster is never spawned before its `minDepth`.
+shallowest floor it may spawn on), `maxDepth` (1-10, deepest floor it may spawn
+on — optional, defaults to 10). Which monsters appear on a floor is decided
+**solely by the depth band**: any non-`boss` monster whose `[minDepth, maxDepth]`
+range includes the current depth may spawn. The level theme is purely cosmetic
+and does not affect spawning. `boss` monsters are never placed by the random
+spawner (the final dragon is placed by the game).
 
 ## `spells.json`
 `id`, `name`, `mp` (mana cost), `kind` (`DAMAGE HEAL DRAIN POISON CONFUSE`),
@@ -52,9 +55,25 @@ but a monster is never spawned before its `minDepth`.
 Every spell automatically gets a matching **Tome of _\<name\>_** that drops as
 loot (gated by `minDepth`) and is learned by reading it (requires `minInt`).
 
+## `races.json`
+`id`, `name`, `str`, `dex`, `int`, `con` (attribute modifiers added to the base
+of 10), `description`. The order entries appear in the file is the order shown on
+the race-select screen. Add an object to define a brand-new playable race; it is
+discovered automatically at launch (no recompile).
+
+## `classes.json`
+`id`, `name`, `str`, `dex`, `int`, `con` (attribute bonuses), `hpBase`,
+`hpPerLevel`, `mpBase`, `mpPerLevel` (`mpBase` > 0 makes the class a
+spellcaster), `weapon` and `armor` (starting-gear ids), `spells` (array of
+starting spell ids, may be empty), `levelUpStat` (`STR DEX INT CON` — the
+attribute raised every other level; optional, defaults to `STR`), `prefersRanged`
+(bool, optional — a non-caster that still favours a bow for kiting, e.g. the
+Ranger), `description`. File order is the class-select screen order. Add an object
+to define a brand-new playable class; it is discovered automatically at launch.
+
 ## Notes
-- `damageType`, `slot`, `effect`, `kind` values must match the names above exactly.
-- A class's starting weapon/armour/spells reference ids here — if you remove an
-  id a class relies on (e.g. `longsword`, `robe`, `firebolt`), that class will
-  fail to start. Keep those, or update the referenced ids in the code.
+- `damageType`, `slot`, `effect`, `kind`, `levelUpStat` values must match the names above exactly.
+- A class's `weapon`/`armor`/`spells` reference ids in the item and spell files —
+  if you remove an id a class relies on (e.g. `longsword`, `robe`, `firebolt`),
+  that class will fail to start. Keep those, or update the referenced ids.
 - Numbers may be integers; booleans are `true`/`false`.

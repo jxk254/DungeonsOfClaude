@@ -2,8 +2,8 @@
 
 A complete, self-contained **ASCII roguelike** in **Java 21 + Swing**. Ten themed
 procedurally-generated floors, 5 races, 15 classes, weapons/armour/jewellery,
-spells & tomes, 70+ monsters, a final dragon boss. Content (items/spells/monsters)
-is **data-driven via JSON** so it can be modded without recompiling. There is also
+spells & tomes, 70+ monsters, a final dragon boss. Content (items/spells/monsters/
+races/classes) is **data-driven via JSON** so it can be modded without recompiling. There is also
 a **JUnit simulation suite** that Monte-Carlo–runs every race/class combo.
 
 This file is everything you need to pick the project back up.
@@ -42,7 +42,7 @@ src/main/java/com/roguelike/
   game/     Game (turn engine + all input/mode handling), MessageLog
   ui/       GameFrame, GamePanel (ASCII renderer + every screen/overlay)
   map/      Level, TileType, LevelTheme (10 themes), DungeonGenerator (rooms+corridors, FOV-safe)
-  entity/   Entity, Player, Monster, MonsterType (JSON bestiary), Race (5), CharClass (15), Stats
+  entity/   Entity, Player, Monster, MonsterType (JSON bestiary), Race (JSON, 5), CharClass (JSON, 15), Stats
   item/     Item, Weapon, Armor, Consumable, Trinket, Tome, Inventory, Equipment, ItemRegistry, DamageType
   magic/    Spell, SpellBook (JSON)
   combat/   Combat (hit/damage/status resolution)
@@ -65,33 +65,35 @@ Graphics are **traditional coloured ASCII** in a Swing grid (`GamePanel`: COLS 9
 - **Combat** (`Combat.attack`): `d20 + attacker.attackPower() >= 10 + defender.defensePower()` to hit; natural 20 crits (×2 damage); damage = `attacker.rollDamage()`. Monster traits apply on hit: POISON, CONFUSE (40%), FIRE (extra), REGEN (heals/turn); player POISON weapon envenoms.
 - **Player derived:** attackPower = weaponMod + (level-1) + 2 + trinketAttack; weaponMod uses effDEX for ranged weapons else effSTR; defensePower = equipment.totalDefense + max(0, statMod(effDEX)). Effective stats = base + trinket bonuses. Trinket CON adds **+3 max HP per point** (`Player.refreshEquipmentBonuses()`, call after equipping).
 - **Leveling:** kills grant XP (`Player.gainXp`), raising maxHP/maxMP and, every other level, a key stat. `xpToNext = 20 * level`.
-- **Spells:** cast via `z`; targeted ones open a cursor. Spell damage/heal adds `max(0, statMod(effINT))` ("spell power"). AoE = radius>0 hits `monstersInArea`. Kinds: DAMAGE/HEAL/DRAIN/POISON/CONFUSE.
+- **Spells:** cast via `c`; targeted ones open a cursor. Spell damage/heal adds `max(0, statMod(effINT))` ("spell power"). AoE = radius>0 hits `monstersInArea`. Kinds: DAMAGE/HEAL/DRAIN/POISON/CONFUSE.
 - **Ranged attacks:** `f` fires the equipped ranged weapon at a target (reuses targeting cursor). `Weapon.range()` = melee 1, ranged 6 (one-handed) / 8 (two-handed). Requires line of sight (FOV) + in range.
 - **Tomes:** items that teach a spell when read from the pack (`i`), if `effIntelligence >= spell.minInt` and not already known. One tome auto-generated per spell.
 - **Depth gating (`minDepth`, 1–10):** stronger content only appears deeper.
   - Items: loot pools filtered — `ItemRegistry.weaponIds(depth)`, `armorIds(depth)`, `trinketIds(depth)`, `consumableIds(depth)`, `tomeIds(depth)`.
-  - Monsters: each has `minDepth`; `DungeonGenerator.populateMonsters` filters the theme roster by it (with an empty-roster guard).
-- **UI modes** (`Game.Mode`): NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY. Keys: movement arrows/`hjk`/`6`/`yubn` (note **`l` is Look, not east — use `6`/right-arrow**), `.` wait, `g` pickup, `i` pack, `z`/`c` spells, `f` fire, `l` look (cursor + description box, drawn in the sidebar so it never covers the cursor), `?` help, `>` descend, `Tab` cycle target, `Esc` cancel, `R` restart.
-- **Themes:** 10, one per depth (Dungeon→Caves→Crypt→Deep Forest→Sunken Swamp→Ice Caverns→Molten Depths→Ancient Ruins→Abyss→Dragon's Lair). Each defines wall/floor/decor glyphs+colours+descriptions and a monster roster (in `LevelTheme.java`, code — NOT JSON).
+  - Monsters: each has a depth band `[minDepth, maxDepth]` (both 1–10; `maxDepth` optional, defaults to 10). `DungeonGenerator.populateMonsters` spawns any non-`boss` monster whose band includes the current depth (theme-independent). `maxDepth` was seeded from the original per-theme rosters (deepest theme a monster appeared in, +1) so monsters fade out past their zone. The final dragon is hard-spawned on floor 10; `boss` monsters are excluded from the random pool.
+- **UI modes** (`Game.Mode`): NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY. Keys: movement arrows/`hjk`/`6`/`yubn` (note **`l` is Look, not east — use `6`/right-arrow**), `.` wait, `g` pickup, `i` pack, `c` spells (was `z`/`c`; **`z` is now autoexplore**), `z` autoexplore, `f` fire, `l` look (cursor + description box, drawn in the sidebar so it never covers the cursor), `?` help, `>` descend, `Tab` cycle target, `Esc` cancel, `R` restart.
+- **Autoexplore (`z`, `Game.autoExplore`):** steps toward the nearest unexplored area, one real turn per move (monsters act), halting the instant an enemy or a *newly*-seen item enters view, or when nothing reachable is left. Per step it runs a fresh 8-directional BFS (`stepTowardUnexplored`) over known-walkable, monster-free tiles to the nearest **frontier** (explored tile bordering the unknown, `isFrontier`) and takes the first step of the shortest path. Refuses up-front if an enemy is already visible or the player is confused. Items visible *at the start* of a press are ignored (so re-pressing `z` walks past an item you don't want). Whole thing runs in one keypress (blocks the EDT briefly; ~11 ms to fully explore an empty floor). Verified headless: full floor coverage + termination on monster/item-free levels; over 200 normal levels it stops at enemies/items/fully-explored with no invalid outcomes.
+- **Themes:** 10, one per depth (Dungeon→Caves→Crypt→Deep Forest→Sunken Swamp→Ice Caverns→Molten Depths→Ancient Ruins→Abyss→Dragon's Lair). Each defines wall/floor/decor glyphs+colours+descriptions (in `LevelTheme.java`, code — NOT JSON). **Themes are purely cosmetic** — they no longer carry a monster roster; spawning is by `minDepth` alone.
 - **Victory:** clear floor 10 incl. the boss (`ancient_dragon`). A subtle fixed bug: `confirmTarget`/`endPlayerTurn` guard against a spell/melee boss-kill being overwritten by DEAD or `Mode.NORMAL`.
 
 ---
 
 ## Data-driven content & modding
 
-Items and spells and monsters are defined in `data/*.json` (arrays of flat objects), loaded at runtime by **`com.roguelike.util.GameData`** using **Jackson**. Field reference is in **`data/README.md`**.
+Items, spells, monsters, **races and classes** are defined in `data/*.json` (arrays of flat objects), loaded at runtime by **`com.roguelike.util.GameData`** using **Jackson**. Field reference is in **`data/README.md`**.
 
-- **Loading order:** `GameData` first looks for an external `data/<kind>.json` next to the game (override dir with `-Droguelike.data=<path>`); if absent it falls back to the copy **bundled in the jar** (Maven copies `data/` into the jar via a `<resource>`; the shade plugin keeps it). So overrides are per-file and a missing/edited file degrades gracefully.
+- **`Race` and `CharClass` are NOT enums** — they were converted to registry-backed `final class`es (same pattern as `MonsterType`): a static block loads `data/races.json`/`data/classes.json` into an insertion-ordered map, exposing `all()` (List, selection-screen order), `get(id)` and `count()`. Public `final` fields match the old enum fields so field-access call sites were unchanged. Two behaviours that used to be hardcoded `switch (charClass)` / `== CharClass.RANGER` are now data: **`levelUpStat`** (STR/DEX/INT/CON, the every-other-level attribute bump — `Player.levelUp`) and **`prefersRanged`** (a non-caster that still kites with a bow — read by the sim). Adding a race/class is pure JSON, discovered at launch (verified: a "Gnome Gunslinger" was built from an external override with zero recompile).
+- **Loading order:** `GameData` first looks for an external `data/<kind>.json` next to the game (override dir with `-Droguelike.data=<path>`); if absent it falls back to the copy **bundled in the jar** (Maven copies `data/` into the jar via a `<resource>`; the shade plugin keeps it). So overrides are per-file and a missing/edited file degrades gracefully. **Note: an override is a full replacement of that kind**, not a merge — to add one race you copy all 5 plus the new one into an external `races.json`.
 - **Colours** are `"#RRGGBB"` hex. **Glyphs** are derived in code (weapon reach/2H, armour slot, scroll vs potion, monster's own glyph field), except monsters store their glyph char.
 - **Adding content requires no recompile** — edit the JSON, relaunch (the shaded jar reads external `data/`). Proven: "Claude's Big Stick" (weapon) and "Claude" (monster) were added by JSON only.
-- **Monsters need a theme to spawn.** Theme→monster rosters live in `LevelTheme.java` (code). A *new* JSON monster won't appear unless it lists theme names in an optional **`themes`** array (the mod extension point). Existing monsters have no `themes` and use the code roster.
-- **Enums must match names exactly:** `damageType` (PHYSICAL/FIRE/ICE/LIGHTNING/POISON/HOLY/DARK), Armor `slot` (BODY/SHIELD/HELMET/GLOVES/BOOTS/CLOAK), Trinket `slot` (RING/AMULET), Consumable `effect`, Spell `kind`, Monster `trait`.
+- **Monster spawning is by depth band `[minDepth, maxDepth]`.** Any non-`boss` monster in `monsters.json` whose band includes the floor's depth can spawn there — so a *new* JSON monster appears automatically on floors within its band, no theme wiring needed (`maxDepth` is optional and defaults to 10). (The old per-theme monster roster and the JSON `themes` opt-in field were removed; themes are now cosmetic only.)
+- **Enums must match names exactly:** `damageType` (PHYSICAL/FIRE/ICE/LIGHTNING/POISON/HOLY/DARK), Armor `slot` (BODY/SHIELD/HELMET/GLOVES/BOOTS/CLOAK), Trinket `slot` (RING/AMULET), Consumable `effect`, Spell `kind`, Monster `trait`, CharClass `levelUpStat` (STR/DEX/INT/CON).
 - **Regenerating JSON from code:** the JSON was originally produced by throwaway "dumper" mains that iterated the (then code-based) registries and wrote hex colours + fields. If you refactor, that pattern (`ItemRegistry.weaponIds()`+`get()`, `SpellBook.all()`, `MonsterType.all()`) is the way to re-emit.
 
 ### Current content counts
-- **155 items** = 56 weapons (incl. `claudes_big_stick`, floor 8+) + 34 armour (6 slots) + 12 trinkets + 19 potions/scrolls + 33 tomes (one per spell).
+- **155 items** = 57 weapons (incl. `claudes_big_stick`, floor 8+) + 34 armour (6 slots) + 12 trinkets + 19 potions/scrolls + 33 tomes (one per spell).
 - **33 spells** (D&D-inspired: Ray of Frost … Meteor Swarm) with `minDepth` and `minInt`.
-- **71 monsters** = 70 base + `claude` (floor 5+ REGEN bruiser, opts into floor-5-and-deeper themes via `themes`).
+- **71 monsters** = 70 base + `claude` (floor 5+ REGEN bruiser; spawns on any floor >= its `minDepth` of 5, like every other monster).
 
 ---
 
@@ -110,7 +112,8 @@ Items and spells and monsters are defined in `data/*.json` (arrays of flat objec
 
 ## Balance state (current)
 
-Iteratively tuned via the sim. Latest tweaks (all in `Race.java`/`CharClass.java`, i.e. they change the **real game** too):
+Iteratively tuned via the sim. **Race/class stats now live in `data/races.json` / `data/classes.json`** (no recompile needed to retune — just edit the JSON and re-run `mvn test`). Latest tweaks (they change the **real game** too):
+- **Ranger** made a **pure non-magic archer**: removed `frostbite`, `mpBase`/`mpPerLevel` 3/2 → **0/0**, INT 1 → 0, added `prefersRanged: true`. NOTE: this did **not** lower its win rate (the sim was wasting kiting rounds casting near-zero-power frostbite instead of firing the stronger bow, so removing it slightly *helped*). Ranger dominance is the DEX-scaled bow + long kite window, not the spell — see open threads.
 - **Halfling** DEX 4 → **3** (was over-amplifying every DEX build).
 - **Ranger** DEX 3 → **2** (tiny nerf; only bit odd-total races due to stat stepping).
 - **Monk** hpPerLevel 5 → **4** (tiny).
@@ -139,12 +142,12 @@ The **only committed test** is the JUnit sim. During development I used many **t
 - Stat modifiers step every 2 → ±1 stat is often a no-op; prefer HP/MP/-perLevel knobs for reliable tuning.
 - Keep printed output ASCII (console encoding).
 - `l` = Look (not vi-east); east is `6`/right arrow.
-- Monsters need a theme (code roster) or a JSON `themes` list to spawn.
+- Monsters spawn by depth band `[minDepth, maxDepth]` (theme-independent); `boss` monsters are excluded from the random pool. `kobold_shaman` was an orphan (in no original roster) and is now spawnable on floors 1–2.
 - Editing `data/*.json` mods the game with no recompile (external dir overrides bundled).
 - The shaded jar (`target/ascii-roguelike.jar`) bundles Jackson + data and is the runnable artifact.
 
 ## Possible next steps / open threads
 - Smarter caster AI in the sim (open with AoE on packs, retreat-to-heal, prioritise high-tier tomes) to see the ceiling for Sorcerer/Necromancer.
-- Optionally move `LevelTheme` (tiles + rosters) to JSON too, for full theme modding.
+- Optionally move `LevelTheme` (cosmetic tiles/colours/descriptions) to JSON too, for full theme modding.
 - Further rein in Ranger/Assassin if a tighter <25% spread is wanted.
 - Save/load, gold shops, status bar polish, sound — none implemented.
