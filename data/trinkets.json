@@ -10,5 +10,11 @@
   {"id": "amulet_guardian", "name": "Amulet of the Guardian", "color": "#D8D8E0", "slot": "AMULET", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 0, "def": 3, "value": 90, "minDepth": 5},
   {"id": "amulet_slaying", "name": "Amulet of Slaying", "color": "#FF6A3C", "slot": "AMULET", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 3, "def": 0, "value": 90, "minDepth": 5},
   {"id": "amulet_magi", "name": "Amulet of the Magi", "color": "#C08CFF", "slot": "AMULET", "str": 0, "dex": 0, "int": 3, "con": 0, "atk": 0, "def": 0, "value": 90, "minDepth": 5},
-  {"id": "amulet_vigor", "name": "Amulet of Vigor", "color": "#E8C86A", "slot": "AMULET", "str": 1, "dex": 0, "int": 0, "con": 2, "atk": 0, "def": 0, "value": 100, "minDepth": 6}
+  {"id": "amulet_vigor", "name": "Amulet of Vigor", "color": "#E8C86A", "slot": "AMULET", "str": 1, "dex": 0, "int": 0, "con": 2, "atk": 0, "def": 0, "value": 100, "minDepth": 6},
+  {"id": "ring_credits", "name": "Ring of Unspent Credits", "color": "#E8C86A", "slot": "RING", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 1, "def": 1, "value": 55, "minDepth": 3},
+  {"id": "ring_highroller", "name": "Ring of the High Roller", "color": "#E8C86A", "slot": "RING", "str": 0, "dex": 1, "int": 0, "con": 0, "atk": 1, "def": 0, "value": 70, "minDepth": 4},
+  {"id": "ring_mademan", "name": "Made Man's Pinky Ring", "color": "#E8C86A", "slot": "RING", "str": 1, "dex": 0, "int": 0, "con": 1, "atk": 0, "def": 0, "value": 70, "minDepth": 4},
+  {"id": "amulet_ai", "name": "Pendant of the Dungeon AI", "color": "#6FD0E0", "slot": "AMULET", "str": 0, "dex": 0, "int": 2, "con": 0, "atk": 0, "def": 1, "value": 95, "minDepth": 5},
+  {"id": "amulet_sponsor", "name": "Sponsor's Medallion", "color": "#E8C86A", "slot": "AMULET", "str": 0, "dex": 0, "int": 0, "con": 0, "atk": 2, "def": 2, "value": 115, "minDepth": 6},
+  {"id": "amulet_contestant", "name": "Contestant's Charm", "color": "#D8D8E0", "slot": "AMULET", "str": 1, "dex": 1, "int": 1, "con": 1, "atk": 0, "def": 0, "value": 140, "minDepth": 7}
 ]

@@ -231,8 +231,8 @@ public final class DungeonGenerator {
         for (int tries = 0; tries < 60; tries++) {
             Point p = RNG.pick(reachable);
             if (isBlockedSpawn(level, p, entrance)) continue;
-            if (level.itemAt(p.x(), p.y()) != null) continue;
-            level.setItem(p.x(), p.y(), ItemRegistry.get(itemId));
+            if (!level.itemsAt(p.x(), p.y()).isEmpty()) continue; // one item per tile at generation
+            level.addItem(p.x(), p.y(), ItemRegistry.get(itemId));
             return;
         }
     }

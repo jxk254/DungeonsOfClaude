@@ -94,7 +94,8 @@ speeds show in the sidebar; a monster's show when you **look** (`l`) at it.
 | Arrow keys / `h j k` / `6` | Move (orthogonal — `6` moves east) |
 | `y u b n` | Move (diagonal) |
 | `.` | Wait a turn |
-| `g` | Pick up item under you |
+| `g` | Pick up an item under you (asks which if several are piled there) |
+| `d` | Drop an item from your pack onto the floor |
 | `i` | Open inventory (then a letter to use/equip) |
 | `c` | Open spellbook (then a letter to cast) |
 | `z` | **Auto-explore** — travel toward unexplored areas, stopping at any enemy or item |
@@ -148,12 +149,14 @@ Press `Esc` (or `l` again) to stop looking. Looking never consumes a turn.
   confusion, regeneration, fire). Each has a **depth band** (minimum and maximum
   floor), and that alone decides where it spawns, so dangerous monsters never
   appear too early and weak ones fade out as you descend; difficulty scales with depth.
-- **157 distinct items** (roster inspired by DCSS, NetHack and Angband):
-  - **57 weapons** — daggers, swords, axes, polearms, maces, thrown & ranged
-    weapons, caster implements, and rare elemental/demonic/holy blades.
-  - **34 armour pieces** across six slots — body armour (rags to dragon
-    scales), shields, helmets, gloves, boots and cloaks.
-  - **12 rings & amulets** granting attribute and combat bonuses.
+- **190 distinct items** (roster inspired by DCSS, NetHack, Angband and a dash of
+  Dungeon Crawler Carl):
+  - **70 weapons** — daggers, swords, axes, polearms, maces, thrown & ranged
+    weapons, caster implements, rare elemental/demonic/holy blades, and improvised
+    oddities (crowbar, cattle prod, chainsaw, flare gun…).
+  - **48 armour pieces** across six slots — body armour (rags to dragon scales,
+    plus a hazmat suit and kevlar vest), shields, helmets, gloves, boots and cloaks.
+  - **18 rings & amulets** granting attribute and combat bonuses.
   - **19 potions & scrolls** — healing, mana, stat/vitality boosts,
     experience, teleport, mapping, lightning, fireball, fear and torment.
   - **35 spell tomes** — one for every spell, studied (`i`, then the letter) to

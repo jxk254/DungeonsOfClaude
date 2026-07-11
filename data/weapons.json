@@ -44,7 +44,7 @@
   {"id": "longbow", "name": "Longbow", "color": "#9C6B3C", "dice": 1, "sides": 8, "bonus": 0, "damageType": "PHYSICAL", "ranged": true, "twoHanded": true, "value": 40, "minDepth": 4, "speed": 1.50},
   {"id": "staff", "name": "Quarterstaff", "color": "#9C6B3C", "dice": 1, "sides": 4, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": false, "value": 8, "minDepth": 1, "speed": 0.95},
   {"id": "wand", "name": "Wand", "color": "#C08CFF", "dice": 1, "sides": 3, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": false, "value": 8, "minDepth": 1, "speed": 0.90},
-  {"id": "venomfang", "name": "Venomfang Dagger", "color": "#7CD05A", "dice": 1, "sides": 6, "bonus": 2, "damageType": "POISON", "ranged": false, "twoHanded": false, "value": 80, "minDepth": 5, "speed": 0.85},
+  {"id": "venomfang", "name": "Venomfang Dagger", "color": "#7CD05A", "dice": 1, "sides": 4, "bonus": 1, "damageType": "POISON", "ranged": false, "twoHanded": false, "value": 80, "minDepth": 5, "speed": 0.85},
   {"id": "vampiricdagger", "name": "Vampiric Dagger", "color": "#9A6BC0", "dice": 1, "sides": 6, "bonus": 1, "damageType": "DARK", "ranged": false, "twoHanded": false, "value": 85, "minDepth": 5, "speed": 0.85},
   {"id": "flametongue", "name": "Flametongue", "color": "#FF6A3C", "dice": 1, "sides": 8, "bonus": 2, "damageType": "FIRE", "ranged": false, "twoHanded": false, "value": 90, "minDepth": 6, "speed": 1.00},
   {"id": "frostbrand", "name": "Frostbrand", "color": "#8FD8FF", "dice": 1, "sides": 8, "bonus": 2, "damageType": "ICE", "ranged": false, "twoHanded": false, "value": 90, "minDepth": 6, "speed": 1.00},
@@ -55,5 +55,18 @@
   {"id": "demontrident", "name": "Demon Trident", "color": "#9A6BC0", "dice": 1, "sides": 10, "bonus": 1, "damageType": "DARK", "ranged": false, "twoHanded": true, "value": 120, "minDepth": 8, "speed": 1.20},
   {"id": "trishula", "name": "Trishula", "color": "#FFF4C0", "dice": 1, "sides": 12, "bonus": 1, "damageType": "HOLY", "ranged": false, "twoHanded": true, "value": 120, "minDepth": 8, "speed": 1.20},
   {"id": "holyavenger", "name": "Holy Avenger", "color": "#FFF4C0", "dice": 2, "sides": 6, "bonus": 2, "damageType": "HOLY", "ranged": false, "twoHanded": true, "value": 140, "minDepth": 8, "speed": 1.30},
-  {"id": "claudes_big_stick", "name": "Claude's Big Stick", "color": "#CC785C", "dice": 3, "sides": 8, "bonus": 4, "damageType": "PHYSICAL", "ranged": false, "twoHanded": true, "value": 200, "minDepth": 8, "speed": 1.35}
+  {"id": "claudes_big_stick", "name": "Claude's Big Stick", "color": "#CC785C", "dice": 3, "sides": 8, "bonus": 4, "damageType": "PHYSICAL", "ranged": false, "twoHanded": true, "value": 200, "minDepth": 8, "speed": 1.35},
+  {"id": "crowbar", "name": "Regulation Crowbar", "color": "#9AA0A6", "dice": 1, "sides": 6, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": false, "value": 8, "minDepth": 1, "speed": 1.00},
+  {"id": "skillet", "name": "Cast-Iron Skillet", "color": "#55585E", "dice": 1, "sides": 6, "bonus": 1, "damageType": "PHYSICAL", "ranged": false, "twoHanded": false, "value": 11, "minDepth": 1, "speed": 1.00},
+  {"id": "slugger", "name": "Aluminum Slugger", "color": "#C0C0C8", "dice": 1, "sides": 7, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": false, "value": 16, "minDepth": 2, "speed": 0.95},
+  {"id": "cattleprod", "name": "Cattle Prod", "color": "#FFE24A", "dice": 1, "sides": 6, "bonus": 0, "damageType": "LIGHTNING", "ranged": false, "twoHanded": false, "value": 20, "minDepth": 2, "speed": 0.90},
+  {"id": "bowlingball", "name": "Bowling Ball", "color": "#33223E", "dice": 1, "sides": 6, "bonus": 0, "damageType": "PHYSICAL", "ranged": true, "twoHanded": false, "value": 18, "minDepth": 2, "speed": 1.30},
+  {"id": "nailgun", "name": "Nail Gun", "color": "#9C6B3C", "dice": 1, "sides": 6, "bonus": 0, "damageType": "PHYSICAL", "ranged": true, "twoHanded": false, "value": 24, "minDepth": 2, "speed": 1.20},
+  {"id": "nailplank", "name": "Nail-Studded Plank", "color": "#9C6B3C", "dice": 1, "sides": 10, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": true, "value": 34, "minDepth": 3, "speed": 1.20},
+  {"id": "flaregun", "name": "Flare Gun", "color": "#FF6A2A", "dice": 1, "sides": 6, "bonus": 0, "damageType": "FIRE", "ranged": true, "twoHanded": false, "value": 30, "minDepth": 3, "speed": 1.20},
+  {"id": "chainsaw", "name": "Roaring Chainsaw", "color": "#C0C0C8", "dice": 2, "sides": 6, "bonus": 0, "damageType": "PHYSICAL", "ranged": false, "twoHanded": true, "value": 58, "minDepth": 4, "speed": 1.30},
+  {"id": "cryocleaver", "name": "Cryo-Cleaver", "color": "#8FD8FF", "dice": 1, "sides": 8, "bonus": 2, "damageType": "ICE", "ranged": false, "twoHanded": false, "value": 90, "minDepth": 6, "speed": 1.00},
+  {"id": "goldmic", "name": "Golden Microphone", "color": "#FFF4C0", "dice": 1, "sides": 8, "bonus": 1, "damageType": "HOLY", "ranged": false, "twoHanded": false, "value": 95, "minDepth": 6, "speed": 1.00},
+  {"id": "voltaic", "name": "Voltaic Halberd", "color": "#FFE24A", "dice": 1, "sides": 12, "bonus": 1, "damageType": "LIGHTNING", "ranged": false, "twoHanded": true, "value": 115, "minDepth": 7, "speed": 1.30},
+  {"id": "sponsorblade", "name": "Sponsor's Executioner", "color": "#E8C86A", "dice": 2, "sides": 6, "bonus": 2, "damageType": "PHYSICAL", "ranged": false, "twoHanded": true, "value": 140, "minDepth": 8, "speed": 1.35}
 ]

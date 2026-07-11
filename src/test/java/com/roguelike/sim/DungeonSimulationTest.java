@@ -160,7 +160,7 @@ class DungeonSimulationTest {
         if (canKite) {
             // A faster-moving hero backpedals more effectively, so the monster must
             // cover more ground under fire (more free shots); a slow hero, fewer.
-            int steps = (int) Math.round(RNG.between(4, 8) / p.moveSpeed());
+            int steps = (int) Math.round(RNG.between(4, 7) / p.moveSpeed());
             while (steps > 0 && m.isAlive() && p.isAlive()) {
                 if (pClock <= mClock) {
                     double cost = playerAction(p, m, st, foes, r, depth, true);
@@ -383,14 +383,16 @@ class DungeonSimulationTest {
 
     private void equipBestWeapon(Player p, SimState st) {
         // Ranged-style heroes want a ranged weapon so they can kite; melee-style
-        // heroes (incl. the Paladin) take the biggest-damage weapon they can swing.
+        // heroes (incl. the Paladin) take the best one they can swing. Weapons are
+        // ranked by damage-per-action-time (not raw damage), so a slow heavy weapon
+        // must out-hit a fast one to win the slot — matching how a player weighs it.
         boolean prefersRanged = prefersRangedStyle(p);
         Weapon best = null;
         double bestScore = -1;
         for (Weapon w : st.ownedWeapons) {
             int mod = w.isRanged() ? Player.statMod(p.effDexterity()) : Player.statMod(p.effStrength());
-            double score = w.averageDamage() + mod;
-            if (prefersRanged && w.isRanged()) score += 100; // strongly favour any ranged option
+            double dps = (w.averageDamage() + mod) / w.getSpeed();
+            double score = dps + (prefersRanged && w.isRanged() ? 100 : 0); // range is worth kiting for
             if (score > bestScore) { bestScore = score; best = w; }
         }
         if (best != null) {

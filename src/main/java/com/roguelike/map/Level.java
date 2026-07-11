@@ -6,7 +6,9 @@ import com.roguelike.util.FOV;
 import com.roguelike.util.Point;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** One dungeon floor: tiles, monsters, items on the ground and stairs. */
 public class Level implements FOV.OpacityMap {
@@ -19,7 +21,9 @@ public class Level implements FOV.OpacityMap {
     private final TileType[][] tiles;
     private final boolean[][] explored;
     private final boolean[][] visible;
-    private final Item[][] groundItems;
+    // Items lying on the floor, keyed by tile (y*width+x). A tile may hold several
+    // (e.g. after a player drops onto an occupied spot), top-most last in the list.
+    private final Map<Integer, List<Item>> groundItems = new HashMap<>();
 
     private final List<Monster> monsters = new ArrayList<>();
 
@@ -35,7 +39,6 @@ public class Level implements FOV.OpacityMap {
         this.tiles = new TileType[height][width];
         this.explored = new boolean[height][width];
         this.visible = new boolean[height][width];
-        this.groundItems = new Item[height][width];
         for (TileType[] row : tiles) {
             java.util.Arrays.fill(row, TileType.WALL);
         }
@@ -108,16 +111,30 @@ public class Level implements FOV.OpacityMap {
     }
 
     // ---- ground items ---------------------------------------------------
+    /** All items on a tile, top-most last; an empty (immutable) list if none. */
+    public List<Item> itemsAt(int x, int y) {
+        if (!inBounds(x, y)) return List.of();
+        List<Item> stack = groundItems.get(y * width + x);
+        return stack == null ? List.of() : stack;
+    }
+
+    /** The top-most item on a tile (what the map glyph shows), or null if empty. */
     public Item itemAt(int x, int y) {
-        return inBounds(x, y) ? groundItems[y][x] : null;
+        List<Item> stack = itemsAt(x, y);
+        return stack.isEmpty() ? null : stack.get(stack.size() - 1);
     }
 
-    public void setItem(int x, int y, Item item) {
-        if (inBounds(x, y)) groundItems[y][x] = item;
+    public void addItem(int x, int y, Item item) {
+        if (inBounds(x, y)) groundItems.computeIfAbsent(y * width + x, k -> new ArrayList<>()).add(item);
     }
 
-    public void removeItem(int x, int y) {
-        if (inBounds(x, y)) groundItems[y][x] = null;
+    public void removeItem(int x, int y, Item item) {
+        int k = y * width + x;
+        List<Item> stack = groundItems.get(k);
+        if (stack != null) {
+            stack.remove(item);
+            if (stack.isEmpty()) groundItems.remove(k);
+        }
     }
 
     // ---- stairs / entrance ---------------------------------------------

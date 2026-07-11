@@ -317,6 +317,8 @@ public class GamePanel extends JPanel {
         drawSeparators(g);
 
         if (game.getMode() == Game.Mode.INVENTORY) drawInventory(g, player);
+        else if (game.getMode() == Game.Mode.DROP) drawDropMenu(g, player);
+        else if (game.getMode() == Game.Mode.PICKUP) drawPickupMenu(g);
         else if (game.getMode() == Game.Mode.SPELLBOOK) drawSpellbook(g, player);
         else if (game.getMode() == Game.Mode.LOOK) {
             drawLookBox(g);
@@ -396,7 +398,7 @@ public class GamePanel extends JPanel {
         // controls
         row = 40;
         textCol(g, col, row++, "Move: arrows/hjk/6 yubn", DIM);
-        textCol(g, col, row++, "g pick  i pack  c cast  z auto", DIM);
+        textCol(g, col, row++, "g pick  d drop  i pack  c cast  z auto", DIM);
         textCol(g, col, row++, "f fire  l look  > descend", DIM);
         textCol(g, col, row++, ". wait  ? commands  Esc cancel", DIM);
     }
@@ -521,7 +523,8 @@ public class GamePanel extends JPanel {
                 {".", "Wait a turn"},
                 {"", ""},
                 {"~", "ACTIONS"},
-                {"g", "Pick up the item beneath you"},
+                {"g", "Pick up an item (asks which if several are piled here)"},
+                {"d", "Drop an item from your pack onto the floor"},
                 {"i", "Open inventory (letter to use/equip)"},
                 {"c", "Open spellbook (letter to cast)"},
                 {"z", "Auto-explore (stops at any enemy or item)"},
@@ -558,10 +561,25 @@ public class GamePanel extends JPanel {
     }
 
     private void drawInventory(Graphics2D g, Player player) {
+        drawItemMenu(g, "INVENTORY  (letter to use/equip, d to drop, Esc to close)",
+                player.getInventory().items(), "(empty)");
+    }
+
+    private void drawDropMenu(Graphics2D g, Player player) {
+        drawItemMenu(g, "DROP which item?  (letter to drop, Esc to cancel)",
+                player.getInventory().items(), "(empty)");
+    }
+
+    private void drawPickupMenu(Graphics2D g) {
+        Player p = game.getPlayer();
+        drawItemMenu(g, "PICK UP which?  (letter to take, Esc to cancel)",
+                game.getLevel().itemsAt(p.getX(), p.getY()), "(nothing here)");
+    }
+
+    private void drawItemMenu(Graphics2D g, String title, List<Item> items, String emptyMsg) {
         int w = 44, h = 24;
         int cx = 8, cy = 4;
-        panelBox(g, cx, cy, w, h, "INVENTORY  (letter to use/equip, Esc to close)");
-        List<Item> items = player.getInventory().items();
+        panelBox(g, cx, cy, w, h, title);
         int row = cy + 2;
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i);
@@ -572,7 +590,7 @@ public class GamePanel extends JPanel {
                     : "[use]";
             textCol(g, cx + 2, row++, (char) ('a' + i) + ") " + it.getName() + "  " + kind, it.getColor());
         }
-        if (items.isEmpty()) textCol(g, cx + 2, row, "(empty)", DIM);
+        if (items.isEmpty()) textCol(g, cx + 2, row, emptyMsg, DIM);
     }
 
     private void drawSpellbook(Graphics2D g, Player player) {

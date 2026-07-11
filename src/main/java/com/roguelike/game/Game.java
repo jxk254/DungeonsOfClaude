@@ -23,7 +23,7 @@ import java.util.List;
 /** Owns the model and drives all turn-based logic and input handling. */
 public class Game {
 
-    public enum Mode { NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY }
+    public enum Mode { NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY, PICKUP, DROP }
 
     private static final int FOV_RADIUS = 8;
     public static final int MAP_WIDTH = 72;
@@ -108,6 +108,8 @@ public class Game {
             case SPELLBOOK -> handleSpellbookKey(code, lc);
             case TARGETING -> handleTargetingKey(code, lc);
             case LOOK -> handleLookKey(code, lc);
+            case PICKUP -> handlePickupKey(code, lc);
+            case DROP -> handleDropKey(code, lc);
             case HELP -> mode = Mode.NORMAL; // any key closes help
             default -> { }
         }
@@ -125,6 +127,7 @@ public class Game {
         }
         switch (lc) {
             case 'g' -> pickup();
+            case 'd' -> startDrop();
             case '>' -> descend();
             case 'i' -> { if (!player.getInventory().isEmpty()) mode = Mode.INVENTORY;
                           else log.add("Your pack is empty.", MessageLog.DEFAULT); }
@@ -216,13 +219,17 @@ public class Game {
                     if (!status.isEmpty()) lines.add(status);
                 }
             }
-            Item item = level.itemAt(x, y);
-            if (item != null) {
+            List<Item> ground = level.itemsAt(x, y);
+            if (ground.size() == 1) {
+                Item item = ground.get(0);
                 lines.add("Item: " + item.getName());
                 lines.add(describeItem(item));
                 if (item.getMinDepth() > 1) {
                     lines.add("Seldom found above depth " + item.getMinDepth() + ".");
                 }
+            } else if (ground.size() > 1) {
+                lines.add("Items (" + ground.size() + "):");
+                for (Item item : ground) lines.add("  " + item.getName());
             }
         }
 
@@ -325,9 +332,11 @@ public class Game {
     }
 
     private void describeTile() {
-        Item item = level.itemAt(player.getX(), player.getY());
-        if (item != null) {
-            log.add("You see here a " + item.getName() + " (press g to pick up).", MessageLog.DEFAULT);
+        List<Item> here = level.itemsAt(player.getX(), player.getY());
+        if (here.size() == 1) {
+            log.add("You see here a " + here.get(0).getName() + " (press g to pick up).", MessageLog.DEFAULT);
+        } else if (here.size() > 1) {
+            log.add("You see a pile of " + here.size() + " items here (press g to pick up).", MessageLog.DEFAULT);
         }
         TileType t = level.tileAt(player.getX(), player.getY());
         if (t == TileType.STAIRS_DOWN) {
@@ -483,18 +492,57 @@ public class Game {
 
     // ---- items ----------------------------------------------------------
     private void pickup() {
-        Item item = level.itemAt(player.getX(), player.getY());
-        if (item == null) {
+        List<Item> here = level.itemsAt(player.getX(), player.getY());
+        if (here.isEmpty()) {
             log.add("There is nothing here to pick up.", MessageLog.DEFAULT);
-            return;
+        } else if (here.size() == 1) {
+            pickUpItem(here.get(0));
+        } else {
+            mode = Mode.PICKUP; // several items here — let the player choose one
         }
+    }
+
+    /** Move one ground item at the player's feet into the pack (costs a turn). */
+    private void pickUpItem(Item item) {
         if (player.getInventory().add(item)) {
-            level.removeItem(player.getX(), player.getY());
+            level.removeItem(player.getX(), player.getY(), item);
             log.add("You pick up the " + item.getName() + ".", MessageLog.GOOD);
             endPlayerTurn();
         } else {
             log.add("Your pack is full!", MessageLog.WARN);
         }
+    }
+
+    /** Pick-up selection: a letter grabs that item from the pile underfoot. */
+    private void handlePickupKey(int code, char lc) {
+        if (code == KeyEvent.VK_ESCAPE || lc == 'g') { mode = Mode.NORMAL; return; }
+        List<Item> here = level.itemsAt(player.getX(), player.getY());
+        int index = lc - 'a';
+        if (index < 0 || index >= here.size()) return;
+        Item item = here.get(index);
+        mode = Mode.NORMAL;
+        pickUpItem(item);
+    }
+
+    private void startDrop() {
+        if (player.getInventory().isEmpty()) {
+            log.add("You have nothing to drop.", MessageLog.DEFAULT);
+            return;
+        }
+        mode = Mode.DROP;
+    }
+
+    /** Drop selection: a letter drops that pack item onto the floor underfoot. */
+    private void handleDropKey(int code, char lc) {
+        if (code == KeyEvent.VK_ESCAPE || lc == 'd') { mode = Mode.NORMAL; return; }
+        int index = lc - 'a';
+        Item item = player.getInventory().get(index);
+        if (item == null) return;
+        player.getInventory().remove(index);
+        level.addItem(player.getX(), player.getY(), item);
+        log.add("You drop the " + item.getName() + ".", MessageLog.DEFAULT);
+        mode = Mode.NORMAL;
+        endPlayerTurn();
     }
 
     private void handleInventoryKey(int code, char lc) {
@@ -557,12 +605,8 @@ public class Game {
     /** Return an item to the pack, or drop it underfoot if the pack is full. */
     private void giveOrDrop(Item item) {
         if (player.getInventory().add(item)) return;
-        if (level.itemAt(player.getX(), player.getY()) == null) {
-            level.setItem(player.getX(), player.getY(), item);
-            log.add("No room in your pack — the " + item.getName() + " drops to the floor.", MessageLog.WARN);
-        } else {
-            log.add("No room in your pack — the " + item.getName() + " is left behind.", MessageLog.WARN);
-        }
+        level.addItem(player.getX(), player.getY(), item); // tiles hold any number of items
+        log.add("No room in your pack — the " + item.getName() + " drops to the floor.", MessageLog.WARN);
     }
 
     private void useConsumable(Consumable c, int index) {

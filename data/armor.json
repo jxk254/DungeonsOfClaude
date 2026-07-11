@@ -32,5 +32,19 @@
   {"id": "elvenboots", "name": "Elven Boots", "color": "#7CD05A", "defense": 1, "slot": "BOOTS", "value": 30, "minDepth": 4},
   {"id": "cloak", "name": "Cloak", "color": "#B07A44", "defense": 1, "slot": "CLOAK", "value": 10, "minDepth": 1},
   {"id": "elvencloak", "name": "Elven Cloak", "color": "#7CD05A", "defense": 2, "slot": "CLOAK", "value": 40, "minDepth": 4},
-  {"id": "moonlitcloak", "name": "Moonlit Cloak", "color": "#D8D8E0", "defense": 2, "slot": "CLOAK", "value": 55, "minDepth": 5}
+  {"id": "moonlitcloak", "name": "Moonlit Cloak", "color": "#D8D8E0", "defense": 2, "slot": "CLOAK", "value": 55, "minDepth": 5},
+  {"id": "hazmat", "name": "Hazmat Suit", "color": "#7CD05A", "defense": 2, "slot": "BODY", "value": 15, "minDepth": 1},
+  {"id": "mascot", "name": "Foam Mascot Costume", "color": "#FF6A2A", "defense": 3, "slot": "BODY", "value": 22, "minDepth": 2},
+  {"id": "kevlar", "name": "Kevlar Vest", "color": "#44474C", "defense": 4, "slot": "BODY", "value": 40, "minDepth": 3},
+  {"id": "bombsuit", "name": "Bomb-Disposal Suit", "color": "#5A4A34", "defense": 6, "slot": "BODY", "value": 75, "minDepth": 4},
+  {"id": "exosuit", "name": "Powered Exo-Frame", "color": "#8FD8FF", "defense": 8, "slot": "BODY", "value": 185, "minDepth": 7},
+  {"id": "trashcanlid", "name": "Trash-Can Lid", "color": "#9AA0A6", "defense": 1, "slot": "SHIELD", "value": 6, "minDepth": 1},
+  {"id": "riotshield", "name": "Riot Shield", "color": "#2A2E38", "defense": 3, "slot": "SHIELD", "value": 32, "minDepth": 4},
+  {"id": "goaliemask", "name": "Goalie Mask", "color": "#D8D8E0", "defense": 2, "slot": "HELMET", "value": 18, "minDepth": 2},
+  {"id": "motorhelm", "name": "Motorcycle Helmet", "color": "#2A2E38", "defense": 3, "slot": "HELMET", "value": 35, "minDepth": 4},
+  {"id": "ovenmitts", "name": "Oven Mitts", "color": "#FF6A3C", "defense": 1, "slot": "GLOVES", "value": 6, "minDepth": 1},
+  {"id": "workgloves", "name": "Tactical Work Gloves", "color": "#4A3A28", "defense": 2, "slot": "GLOVES", "value": 20, "minDepth": 3},
+  {"id": "steeltoe", "name": "Steel-Toed Boots", "color": "#C0C0C8", "defense": 2, "slot": "BOOTS", "value": 22, "minDepth": 3},
+  {"id": "hoodie", "name": "Hooded Sweatshirt", "color": "#6E7378", "defense": 1, "slot": "CLOAK", "value": 10, "minDepth": 1},
+  {"id": "influencercape", "name": "Influencer's Cape", "color": "#E8C86A", "defense": 2, "slot": "CLOAK", "value": 55, "minDepth": 5}
 ]
