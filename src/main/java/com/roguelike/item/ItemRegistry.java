@@ -40,7 +40,8 @@ public final class ItemRegistry {
                     GameData.intVal(o, "dice"), GameData.intVal(o, "sides"), GameData.intVal(o, "bonus"),
                     DamageType.valueOf(GameData.str(o, "damageType")),
                     GameData.boolVal(o, "ranged"), GameData.boolVal(o, "twoHanded"),
-                    GameData.intVal(o, "value"), GameData.intVal(o, "minDepth"));
+                    GameData.intVal(o, "value"), GameData.intVal(o, "minDepth"),
+                    GameData.doubleOr(o, "speed", 1.0));
         }
     }
 
@@ -89,9 +90,10 @@ public final class ItemRegistry {
     }
 
     private static void weapon(String id, String name, Color color, int dc, int ds, int bonus,
-                               DamageType type, boolean ranged, boolean twoHanded, int value, int minDepth) {
+                               DamageType type, boolean ranged, boolean twoHanded, int value, int minDepth,
+                               double speed) {
         char glyph = ranged ? '}' : (twoHanded ? '/' : ')');
-        ITEMS.put(id, new Weapon(id, name, glyph, color, name, value, minDepth, dc, ds, bonus, type, ranged, twoHanded));
+        ITEMS.put(id, new Weapon(id, name, glyph, color, name, value, minDepth, dc, ds, bonus, type, ranged, twoHanded, speed));
     }
 
     private static void armor(String id, String name, Color color, int def, Armor.Slot slot,

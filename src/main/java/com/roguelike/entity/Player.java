@@ -1,9 +1,7 @@
 package com.roguelike.entity;
 
-import com.roguelike.item.Armor;
 import com.roguelike.item.Equipment;
 import com.roguelike.item.Inventory;
-import com.roguelike.item.Item;
 import com.roguelike.item.ItemRegistry;
 import com.roguelike.item.Weapon;
 import com.roguelike.magic.Spell;
@@ -27,6 +25,13 @@ public class Player extends Entity {
 
     private int mp;
     private int maxMp;
+
+    // Temporary melee-damage buff (e.g. Divine Aura): +amount for turns remaining.
+    private int weaponBuffAmount;
+    private int weaponBuffTurns;
+
+    // Protective ward (e.g. Shield): fully invulnerable while turns remain.
+    private int invulnerableTurns;
 
     private final Equipment equipment = new Equipment();
     private final Inventory inventory = new Inventory();
@@ -74,6 +79,29 @@ public class Player extends Entity {
 
     public Race getRace() { return race; }
     public CharClass getCharClass() { return charClass; }
+
+    /** Effective movement-time cost per step: class base scaled by racial agility. */
+    public double moveSpeed() { return charClass.moveSpeed * race.moveSpeed; }
+    /** Time cost to cast a spell (class spell speed). */
+    public double spellSpeed() { return charClass.spellSpeed; }
+
+    /** Apply/refresh a melee-damage buff (e.g. Divine Aura). */
+    public void applyWeaponBuff(int amount, int turns) { weaponBuffAmount = amount; weaponBuffTurns = turns; }
+    /** Bonus damage added to the player's melee strikes while a buff is active (0 if none). */
+    public int weaponDamageBonus() { return weaponBuffTurns > 0 ? weaponBuffAmount : 0; }
+    public int getWeaponBuffTurns() { return weaponBuffTurns; }
+
+    /** Raise a protective ward: fully invulnerable for {@code turns} turns. */
+    public void applyInvulnerability(int turns) { invulnerableTurns = Math.max(invulnerableTurns, turns); }
+    public boolean isInvulnerable() { return invulnerableTurns > 0; }
+
+    /** Also ages the melee buff and invulnerability each turn, atop poison/confusion. */
+    @Override
+    public int tickStatuses() {
+        if (weaponBuffTurns > 0) weaponBuffTurns--;
+        if (invulnerableTurns > 0) invulnerableTurns--;
+        return super.tickStatuses();
+    }
     public Stats getStats() { return stats; }
     public int getLevel() { return level; }
     public int getXp() { return xp; }
@@ -187,10 +215,11 @@ public class Player extends Entity {
         }
         // Every other level, a small attribute bump in the class's key stat.
         if (level % 2 == 0) {
-            switch (charClass) {
-                case MAGE, SORCERER, WARLOCK, NECROMANCER, DRUID, CLERIC -> stats.intelligence++;
-                case ROGUE, ASSASSIN, RANGER, BARD, MONK -> stats.dexterity++;
-                default -> stats.strength++;
+            switch (charClass.levelUpStat) {
+                case INT -> stats.intelligence++;
+                case DEX -> stats.dexterity++;
+                case CON -> stats.constitution++;
+                case STR -> stats.strength++;
             }
         }
     }

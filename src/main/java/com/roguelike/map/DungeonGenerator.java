@@ -2,7 +2,6 @@ package com.roguelike.map;
 
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.MonsterType;
-import com.roguelike.item.Item;
 import com.roguelike.item.ItemRegistry;
 import com.roguelike.util.Point;
 import com.roguelike.util.RNG;
@@ -168,8 +167,6 @@ public final class DungeonGenerator {
 
     // ---- population -----------------------------------------------------
     private static void populateMonsters(Level level, List<Point> reachable, Point entrance, int depth) {
-        LevelTheme theme = level.theme;
-
         if (depth == LevelTheme.maxDepth()) {
             // Final floor: the boss guards the far end plus an honour guard.
             Point bossSpot = farthestFrom(reachable, entrance);
@@ -178,20 +175,15 @@ public final class DungeonGenerator {
             level.addMonster(boss);
         }
 
-        // Only monsters whose minimum depth has been reached may spawn here, so a
-        // player never meets a monster that is too dangerous for the current floor.
+        // Spawning is gated purely by each monster's depth band [minDepth, maxDepth]:
+        // any non-boss monster whose band includes this floor may appear, so a
+        // player meets neither something too dangerous nor a monster lingering far
+        // past its zone. The level theme affects only the look, not who spawns.
         List<String> eligible = new ArrayList<>();
-        for (String id : theme.monsterIds) {
-            if (MonsterType.get(id).minDepth <= depth) eligible.add(id);
-        }
-        // Data-driven monsters can opt into a theme via their JSON "themes" field
-        // (the extension point for modded monsters).
         for (MonsterType t : MonsterType.all()) {
-            if (t.minDepth <= depth && t.themes.contains(theme.name) && !eligible.contains(t.id)) {
-                eligible.add(t.id);
-            }
+            if (!t.boss && t.minDepth <= depth && depth <= t.maxDepth) eligible.add(t.id);
         }
-        if (eligible.isEmpty()) return; // nothing themed is shallow enough yet
+        if (eligible.isEmpty()) return; // nothing in-band for this floor
 
         int count = 6 + depth * 2;
         int placed = 0, guard = 0;

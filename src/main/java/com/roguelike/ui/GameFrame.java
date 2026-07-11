@@ -8,7 +8,7 @@ import javax.swing.WindowConstants;
 public class GameFrame extends JFrame {
 
     public GameFrame() {
-        super("ASCII Roguelike — A Dungeon of Ten Depths");
+        super("Dungeons of Claude");
         GamePanel panel = new GamePanel();
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setResizable(false);

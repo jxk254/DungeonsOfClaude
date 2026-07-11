@@ -2,8 +2,8 @@
 
 A complete, self-contained **ASCII roguelike** in **Java 21 + Swing**. Ten themed
 procedurally-generated floors, 5 races, 15 classes, weapons/armour/jewellery,
-spells & tomes, 70+ monsters, a final dragon boss. Content (items/spells/monsters)
-is **data-driven via JSON** so it can be modded without recompiling. There is also
+spells & tomes, 70+ monsters, a final dragon boss. Content (items/spells/monsters/
+races/classes) is **data-driven via JSON** so it can be modded without recompiling. There is also
 a **JUnit simulation suite** that Monte-Carlo–runs every race/class combo.
 
 This file is everything you need to pick the project back up.
@@ -42,7 +42,7 @@ src/main/java/com/roguelike/
   game/     Game (turn engine + all input/mode handling), MessageLog
   ui/       GameFrame, GamePanel (ASCII renderer + every screen/overlay)
   map/      Level, TileType, LevelTheme (10 themes), DungeonGenerator (rooms+corridors, FOV-safe)
-  entity/   Entity, Player, Monster, MonsterType (JSON bestiary), Race (5), CharClass (15), Stats
+  entity/   Entity, Player, Monster, MonsterType (JSON bestiary), Race (JSON, 5), CharClass (JSON, 15), Stats
   item/     Item, Weapon, Armor, Consumable, Trinket, Tome, Inventory, Equipment, ItemRegistry, DamageType
   magic/    Spell, SpellBook (JSON)
   combat/   Combat (hit/damage/status resolution)
@@ -63,35 +63,38 @@ Graphics are **traditional coloured ASCII** in a Swing grid (`GamePanel`: COLS 9
 
 - **Stats:** STR/DEX/INT/CON. `Player.statMod(stat) = floorDiv(stat-10, 2)`. **Modifiers step every 2 points — a ±1 stat change is often a no-op.** (This bit us in balancing: nerfing Ranger DEX 3→2 didn't change Halflings' modifier.)
 - **Combat** (`Combat.attack`): `d20 + attacker.attackPower() >= 10 + defender.defensePower()` to hit; natural 20 crits (×2 damage); damage = `attacker.rollDamage()`. Monster traits apply on hit: POISON, CONFUSE (40%), FIRE (extra), REGEN (heals/turn); player POISON weapon envenoms.
+- **Action economy (speed)** — every action costs *time* ≈1.0. Player **move/general** actions cost `CharClass.moveSpeed`, **spells** cost `CharClass.spellSpeed`, **attacks** cost the equipped `Weapon.speed`; monsters use `MonsterType.moveSpeed`/`attackSpeed`. All are data fields (JSON), optional, default 1.0; **higher = slower**. `Game.playerClock` accumulates the player's spent time (reset per floor); after each player action `Game.runMonsterEconomy()` advances each *engaged* monster (Chebyshev dist ≤ `AWARENESS`=10), cheapest-clock first, until its `actionClock` catches up to `playerClock` — so a lower-speed actor gets more actions (a 1.5 bow vs a 1.0 monster ≈ the monster acting 1.5× as often). A monster newly waking syncs its clock to `playerClock` (no catch-up burst); a monster's statuses tick per its own action. Speeds surfaced in the sidebar and the look box. The **JUnit sim models this economy too** (`engage` uses the same speed-clock rule), so balance numbers reflect it.
 - **Player derived:** attackPower = weaponMod + (level-1) + 2 + trinketAttack; weaponMod uses effDEX for ranged weapons else effSTR; defensePower = equipment.totalDefense + max(0, statMod(effDEX)). Effective stats = base + trinket bonuses. Trinket CON adds **+3 max HP per point** (`Player.refreshEquipmentBonuses()`, call after equipping).
 - **Leveling:** kills grant XP (`Player.gainXp`), raising maxHP/maxMP and, every other level, a key stat. `xpToNext = 20 * level`.
-- **Spells:** cast via `z`; targeted ones open a cursor. Spell damage/heal adds `max(0, statMod(effINT))` ("spell power"). AoE = radius>0 hits `monstersInArea`. Kinds: DAMAGE/HEAL/DRAIN/POISON/CONFUSE.
+- **Spells:** cast via `c`; targeted ones open a cursor. Spell damage/heal adds `max(0, statMod(effINT))` ("spell power"). AoE = radius>0 hits `monstersInArea`. Kinds: DAMAGE/HEAL/DRAIN/POISON/CONFUSE/BUFF/DEFENSE (BUFF = self-cast, empowers melee strikes for `statusTurns`, e.g. Divine Aura; DEFENSE = self-cast, full invulnerability for `statusTurns` turns, e.g. Shield — `Combat.attack` no-ops vs an invulnerable `Player`, `Player.isInvulnerable()` ages in `tickStatuses`).
 - **Ranged attacks:** `f` fires the equipped ranged weapon at a target (reuses targeting cursor). `Weapon.range()` = melee 1, ranged 6 (one-handed) / 8 (two-handed). Requires line of sight (FOV) + in range.
 - **Tomes:** items that teach a spell when read from the pack (`i`), if `effIntelligence >= spell.minInt` and not already known. One tome auto-generated per spell.
 - **Depth gating (`minDepth`, 1–10):** stronger content only appears deeper.
   - Items: loot pools filtered — `ItemRegistry.weaponIds(depth)`, `armorIds(depth)`, `trinketIds(depth)`, `consumableIds(depth)`, `tomeIds(depth)`.
-  - Monsters: each has `minDepth`; `DungeonGenerator.populateMonsters` filters the theme roster by it (with an empty-roster guard).
-- **UI modes** (`Game.Mode`): NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY. Keys: movement arrows/`hjk`/`6`/`yubn` (note **`l` is Look, not east — use `6`/right-arrow**), `.` wait, `g` pickup, `i` pack, `z`/`c` spells, `f` fire, `l` look (cursor + description box, drawn in the sidebar so it never covers the cursor), `?` help, `>` descend, `Tab` cycle target, `Esc` cancel, `R` restart.
-- **Themes:** 10, one per depth (Dungeon→Caves→Crypt→Deep Forest→Sunken Swamp→Ice Caverns→Molten Depths→Ancient Ruins→Abyss→Dragon's Lair). Each defines wall/floor/decor glyphs+colours+descriptions and a monster roster (in `LevelTheme.java`, code — NOT JSON).
+  - Monsters: each has a depth band `[minDepth, maxDepth]` (both 1–10; `maxDepth` optional, defaults to 10). `DungeonGenerator.populateMonsters` spawns any non-`boss` monster whose band includes the current depth (theme-independent). `maxDepth` was seeded from the original per-theme rosters (deepest theme a monster appeared in, +1) so monsters fade out past their zone. The final dragon is hard-spawned on floor 10; `boss` monsters are excluded from the random pool.
+- **UI modes** (`Game.Mode`): NORMAL, INVENTORY, SPELLBOOK, TARGETING, LOOK, HELP, DEAD, VICTORY. Keys: movement arrows/`hjk`/`6`/`yubn` (note **`l` is Look, not east — use `6`/right-arrow**), `.` wait, `g` pickup, `i` pack, `c` spells (was `z`/`c`; **`z` is now autoexplore**), `z` autoexplore, `f` fire, `l` look (cursor + description box, drawn in the sidebar so it never covers the cursor), `?` help, `>` descend, `Tab` cycle target, `Esc` cancel, `R` restart.
+- **Autoexplore (`z`, `Game.autoExplore`):** steps toward the nearest unexplored area, one real turn per move (monsters act), halting the instant an enemy or a *newly*-seen item enters view, or when nothing reachable is left. Per step it runs a fresh 8-directional BFS (`stepTowardUnexplored`) over known-walkable, monster-free tiles to the nearest **frontier** (explored tile bordering the unknown, `isFrontier`) and takes the first step of the shortest path. Refuses up-front if an enemy is already visible or the player is confused. Items visible *at the start* of a press are ignored (so re-pressing `z` walks past an item you don't want). Whole thing runs in one keypress (blocks the EDT briefly; ~11 ms to fully explore an empty floor). Verified headless: full floor coverage + termination on monster/item-free levels; over 200 normal levels it stops at enemies/items/fully-explored with no invalid outcomes.
+- **Themes:** 10, one per depth (Dungeon→Caves→Crypt→Deep Forest→Sunken Swamp→Ice Caverns→Molten Depths→Ancient Ruins→Abyss→Dragon's Lair). Each defines wall/floor/decor glyphs+colours+descriptions (in `LevelTheme.java`, code — NOT JSON). **Themes are purely cosmetic** — they no longer carry a monster roster; spawning is by `minDepth` alone.
 - **Victory:** clear floor 10 incl. the boss (`ancient_dragon`). A subtle fixed bug: `confirmTarget`/`endPlayerTurn` guard against a spell/melee boss-kill being overwritten by DEAD or `Mode.NORMAL`.
 
 ---
 
 ## Data-driven content & modding
 
-Items and spells and monsters are defined in `data/*.json` (arrays of flat objects), loaded at runtime by **`com.roguelike.util.GameData`** using **Jackson**. Field reference is in **`data/README.md`**.
+Items, spells, monsters, **races and classes** are defined in `data/*.json` (arrays of flat objects), loaded at runtime by **`com.roguelike.util.GameData`** using **Jackson**. Field reference is in **`data/README.md`**.
 
-- **Loading order:** `GameData` first looks for an external `data/<kind>.json` next to the game (override dir with `-Droguelike.data=<path>`); if absent it falls back to the copy **bundled in the jar** (Maven copies `data/` into the jar via a `<resource>`; the shade plugin keeps it). So overrides are per-file and a missing/edited file degrades gracefully.
+- **`Race` and `CharClass` are NOT enums** — they were converted to registry-backed `final class`es (same pattern as `MonsterType`): a static block loads `data/races.json`/`data/classes.json` into an insertion-ordered map, exposing `all()` (List, selection-screen order), `get(id)` and `count()`. Public `final` fields match the old enum fields so field-access call sites were unchanged. Two behaviours that used to be hardcoded `switch (charClass)` / `== CharClass.RANGER` are now data: **`levelUpStat`** (STR/DEX/INT/CON, the every-other-level attribute bump — `Player.levelUp`) and **`prefersRanged`** (a non-caster that still kites with a bow — read by the sim). Adding a race/class is pure JSON, discovered at launch (verified: a "Gnome Gunslinger" was built from an external override with zero recompile).
+- **Loading order:** `GameData` first looks for an external `data/<kind>.json` next to the game (override dir with `-Droguelike.data=<path>`); if absent it falls back to the copy **bundled in the jar** (Maven copies `data/` into the jar via a `<resource>`; the shade plugin keeps it). So overrides are per-file and a missing/edited file degrades gracefully. **Note: an override is a full replacement of that kind**, not a merge — to add one race you copy all 5 plus the new one into an external `races.json`.
 - **Colours** are `"#RRGGBB"` hex. **Glyphs** are derived in code (weapon reach/2H, armour slot, scroll vs potion, monster's own glyph field), except monsters store their glyph char.
 - **Adding content requires no recompile** — edit the JSON, relaunch (the shaded jar reads external `data/`). Proven: "Claude's Big Stick" (weapon) and "Claude" (monster) were added by JSON only.
-- **Monsters need a theme to spawn.** Theme→monster rosters live in `LevelTheme.java` (code). A *new* JSON monster won't appear unless it lists theme names in an optional **`themes`** array (the mod extension point). Existing monsters have no `themes` and use the code roster.
-- **Enums must match names exactly:** `damageType` (PHYSICAL/FIRE/ICE/LIGHTNING/POISON/HOLY/DARK), Armor `slot` (BODY/SHIELD/HELMET/GLOVES/BOOTS/CLOAK), Trinket `slot` (RING/AMULET), Consumable `effect`, Spell `kind`, Monster `trait`.
+- **Monster spawning is by depth band `[minDepth, maxDepth]`.** Any non-`boss` monster in `monsters.json` whose band includes the floor's depth can spawn there — so a *new* JSON monster appears automatically on floors within its band, no theme wiring needed (`maxDepth` is optional and defaults to 10). (The old per-theme monster roster and the JSON `themes` opt-in field were removed; themes are now cosmetic only.)
+- **Enums must match names exactly:** `damageType` (PHYSICAL/FIRE/ICE/LIGHTNING/POISON/HOLY/DARK), Armor `slot` (BODY/SHIELD/HELMET/GLOVES/BOOTS/CLOAK), Trinket `slot` (RING/AMULET), Consumable `effect`, Spell `kind`, Monster `trait`, CharClass `levelUpStat` (STR/DEX/INT/CON).
 - **Regenerating JSON from code:** the JSON was originally produced by throwaway "dumper" mains that iterated the (then code-based) registries and wrote hex colours + fields. If you refactor, that pattern (`ItemRegistry.weaponIds()`+`get()`, `SpellBook.all()`, `MonsterType.all()`) is the way to re-emit.
 
 ### Current content counts
-- **155 items** = 56 weapons (incl. `claudes_big_stick`, floor 8+) + 34 armour (6 slots) + 12 trinkets + 19 potions/scrolls + 33 tomes (one per spell).
-- **33 spells** (D&D-inspired: Ray of Frost … Meteor Swarm) with `minDepth` and `minInt`.
-- **71 monsters** = 70 base + `claude` (floor 5+ REGEN bruiser, opts into floor-5-and-deeper themes via `themes`).
+- **157 items** = 57 weapons (incl. `claudes_big_stick`, floor 8+) + 34 armour (6 slots) + 12 trinkets + 19 potions/scrolls + 35 tomes (one per spell).
+- **35 spells** (D&D-inspired: Ray of Frost … Meteor Swarm, plus Divine Aura the melee `BUFF` and Shield the `DEFENSE` ward) with `minDepth` and `minInt`.
+- **71 monsters** = 70 base + `claude` (floor 5+ REGEN bruiser; spawns on any floor >= its `minDepth` of 5, like every other monster).
 
 ---
 
@@ -103,14 +106,15 @@ Items and spells and monsters are defined in `data/*.json` (arrays of flat objec
 - Output goes to `target/surefire-reports/TEST-com.roguelike.sim.DungeonSimulationTest.xml` under `<system-out>` (and console). Extract with a quick Python `re`/`html.unescape` on that CDATA.
 - **Reports:** per combo — average floor of death, wins, most popular weapon among winning runs; and per floor — the monster with the most kills as a % of that floor's kills.
 - **Why parallel is safe:** `RNG` was refactored to `ThreadLocalRandom` (thread-safe, contention-free). All registries are immutable static; sims use per-run `Player`/`Level` instances.
-- **Sim combat model** (deliberately simple, but faithful): the character fully clears each floor, equips best-by-damage gear (Rangers & casters **prefer a ranged weapon**), learns qualifying tomes, quaffs potions when low, **gains XP/levels** (this was a critical fix — without it everyone stayed at level-1 HP and nobody won), rests 25% between floors. Each monster: a **kiting phase** (free ranged/spell rounds while a *melee* monster closes; bounded by mana/ammo + an 18% "imperfect kite" hit chance; none vs ranged monsters) then a **melee duel**. **AoE spells splash** onto `radius*2` extra foes at full damage (this models casters' crowd-clear — see balance notes). Combat is re-implemented inline (`resolveAttack`) mirroring `Combat` but without message-string building, for speed.
-- Note: the sim's AoE splash is **sim-only** (the real game already resolves AoE in `Game.resolveSpell`). Two implementations of spell-power/AoE exist (game vs sim) — keep them conceptually in sync.
+- **Sim combat model** (deliberately simple, but faithful): the character fully clears each floor, equips best-by-damage gear (Rangers & casters **prefer a ranged weapon**), learns qualifying tomes, quaffs potions when low, **gains XP/levels** (this was a critical fix — without it everyone stayed at level-1 HP and nobody won), rests 25% between floors. **Combat is the REAL `Combat.attack`** — no duplicated copy; the sim passes a `null` `MessageLog` (`NO_LOG`), which `Combat.attack` accepts and skips message-string building for, so headless runs stay fast (~5-6s for 75k). **Engagements run on the real action economy** (`engage`): a **kiting phase** (free ranged/spell shots while a *melee* monster closes a 4-8 tile gap; each side acts on a speed clock, so a slow 1.5 bow gets fewer shots than a fast dagger/thrown; 12% "imperfect kite" chance; none vs ranged monsters) then a **melee duel** where player and monster trade blows by the same clock rule (whoever isn't ahead acts; cost = weapon/spell speed vs monster attack speed). **AoE spells splash** onto `radius*2` extra foes at full damage (this models casters' crowd-clear — see balance notes).
+- Note: melee/ranged **attacks are now single-sourced** through `Combat.attack` (game and sim share it). What remains sim-only is **spell resolution** — the sim's `castDamageSpell` (incl. the AoE `radius*2` splash) mirrors `Game.resolveSpell` rather than reusing it (spell casting is tangled with targeting/UI in `Game`). Keep those two spell paths conceptually in sync; combat no longer needs syncing.
 
 ---
 
 ## Balance state (current)
 
-Iteratively tuned via the sim. Latest tweaks (all in `Race.java`/`CharClass.java`, i.e. they change the **real game** too):
+Iteratively tuned via the sim. **Race/class stats now live in `data/races.json` / `data/classes.json`** (no recompile needed to retune — just edit the JSON and re-run `mvn test`). Latest tweaks (they change the **real game** too):
+- **Ranger** made a **pure non-magic archer**: removed `frostbite`, `mpBase`/`mpPerLevel` 3/2 → **0/0**, INT 1 → 0, added `prefersRanged: true`. NOTE: this did **not** lower its win rate (the sim was wasting kiting rounds casting near-zero-power frostbite instead of firing the stronger bow, so removing it slightly *helped*). Ranger dominance is the DEX-scaled bow + long kite window, not the spell — see open threads.
 - **Halfling** DEX 4 → **3** (was over-amplifying every DEX build).
 - **Ranger** DEX 3 → **2** (tiny nerf; only bit odd-total races due to stat stepping).
 - **Monk** hpPerLevel 5 → **4** (tiny).
@@ -121,9 +125,29 @@ Iteratively tuned via the sim. Latest tweaks (all in `Race.java`/`CharClass.java
   - Warlock mp 7/4 → **9/7**
 - **AoE modeling** added to the sim (radius*2 full-damage splash) — the real reason casters were losing (the sim had ignored their AoE).
 
-Rough outcome (wins per 1,000): Rangers still top (Halfling 56%, Elf 49%, Human 41%); nimble skirmishers (Assassin/Monk/Bard/Rogue) ~15–26%; tanky melee (Knight/Barbarian) grind to floors 6–7 with ~2–5% wins; **glass cannons now ~10–25% on caster races (Elf/Halfling/Human)** and ~0–1% on brute races (Orc/Dwarf) — which is the intended identity.
+**Numbers reflect the POST-action-economy + real-`Combat` sim, after speed + HP smoothing** (target ~20% / 200-per-1000 **for VIABLE builds**; race/class/weapon mismatches are meant to stay low). Levers tuned (all in JSON):
+- **Weapon `speed`** (compressed, perception kept): quickblade 0.8, daggers 0.85, finesse/wand 0.9, staff 0.95, standard 1H 1.0, blowgun 1.1, thrown + 2H-melee + hand-crossbow 1.2, heavy 2H 1.3, claude-stick 1.35, bow 1.45, crossbow/longbow 1.5.
+- **Caster `spellSpeed`**: Cleric/Druid/Necromancer 0.8, Paladin 0.85, Warlock 0.9, Mage/Sorcerer 0.95, rest 1.0.
+- **Racial `moveSpeed`** (small, trope-flavoured): Elf/Halfling 0.95 (fast), Human/Orc 1.0, Dwarf 1.05 (slow). Effective player move cost = `class.moveSpeed × race.moveSpeed` (`Player.moveSpeed()`). NOTE: `moveSpeed` only affects **movement/kiting** (in the sim, how many free shots a ranged/caster hero gets while a monster closes); it does NOT affect melee attack tempo (that's weapon speed).
+- **Class HP** (`hpBase`/`hpPerLevel`) raised for the viable-but-weak archetypes so they survive attrition — Warrior 12/6→23/13, Knight 13/6→22/12, Barbarian 14/7→28/15 (low-armour berserker needs the most), Paladin 11/5→22/12, Cleric 9/5→18/10, Druid 8/4→12/7, Necromancer 6/4→9/6. **HP scales with CON**, so these lift the sturdy/brute races (the natural melee fit) far more than frail Elves (mismatch) — the lever self-targets.
 
-**Known outliers still >25%** (left intentionally — user asked only for *tiny* nerfs to these): Halfling/Elf/Human **Ranger**, Elf **Assassin** (~26%). The effective lever to rein Rangers in further is DEX (but stepping makes single-point nerfs unreliable) or the kiting parameters in the sim.
+**Outcome (wins/1000, `sim.runs=1000`):** viable builds now sit ~100-250 (mean ≈72, median ≈61, ~25 combos in [80,200]). Top: Halfling Ranger ~250, Halfling Monk 221, Elf Assassin 211, Orc Knight 207. Melee is viable on brute/sturdy races (Orc Knight 207, Orc Barbarian 161, Orc/Human Warrior ~124/75, Dwarf Knight 133). Clear **mismatches stay low as intended** (Dwarf/Orc Druid 0, Orc Warlock 0, Dwarf/Orc Ranger 0-2, Orc Mage 1, Elf Warrior 35).
+**Paladin & Cleric fixed via new/decoupled spells (spell-first, per user).** They were the lagging holy hybrids and shared `smite`, so tuning one hurt the other. Fix decoupled their offense and gave each a signature spell:
+- **`Smite`** stays Paladin-only, restored to a holy AoE (`radius 1`, `2d6+1`).
+- **Cleric's smite → `guiding_bolt`** (existing single-target holy bolt, buffed to **5d6**). Losing AoE + its mana pool bumped (mpBase/perLvl 6/4→**10/7**) so it can sustain single-target casting; HP nudged 9/5→**12/6**. Cleric is now a single-target/sustain caster (top ~162), *lowered* from its old AoE-dominant ~299 but still viable.
+- **`Divine Aura`** — NEW **`BUFF`-kind** spell (Spell.Kind.BUFF): low mana (2), self-cast, grants `+ (bonus 1 + INT mod)` **melee** damage for 12 turns. Added to Paladin's kit. New mechanic wired through Player (`weaponBuffAmount`/`Turns`, `applyWeaponBuff`, `weaponDamageBonus`, ticked in `tickStatuses`), Combat (adds the bonus to the player's *melee* — non-ranged — strikes), Game (`castBuff`), GamePanel (spellDesc case). Paladin: INT 1→3, `levelUpStat` STR→**INT** (so Divine Aura scales), HP 11/5→**13/7**. Paladin now wades in with the biggest melee weapon it can find (top ~230).
+- **Sim now models both**: it self-casts heal spells when hurt (spending the turn; potions stay a free quaff only when no heal is castable — no double-dip), and a *melee-style* hero (STR≥3 caster, i.e. Paladin) equips a melee weapon, keeps Divine Aura up, and wades in rather than kiting (`prefersRangedStyle`, `affordableBuff`).
+- Result: Paladin ~138-230, Cleric ~135-136 on viable races (both up from ~single digits), decoupled so each tunes independently.
+
+**Mage lift (later pass).** The frail glass cannon topped out ~14% (Elf) — its problem was surviving to keep casting. Fixes: mana 10/8→**13/10** and a new **`Shield`** spell (new **`DEFENSE`** kind: self-cast, full invulnerability for `statusTurns`=3 turns, mp 3; `Player.invulnerableTurns` + `applyInvulnerability`/`isInvulnerable`, ticked in `tickStatuses`; `Combat.attack` no-ops against an invulnerable `Player`; `Game.castDefense`). Added to the Mage kit. Sim keeps the ward up while toe-to-toe (`affordableDefense`, melee phase only). Result: Elf Mage ~216 (≈22%), Halfling ~173, Human ~142 — viable, around target. Guiding Bolt also bumped 4d6→**5d6** to lift Cleric to top ~162 (≈16%). Overall field: ~32 combos in [80,200], median ≈83, **no 0-win combos**.
+
+**Necromancer fix (later pass).** It was the worst class (~10% best-race). Renamed **Ice Storm → `death_fog`** ("Death Fog", retyped ICE→**DARK** for theme — damage type is flavour, no resistance system) and made it cheaper (**mp 9→8**, kept `3d5 radius 1`); it's Necromancer-only so no spillover. Buffed **Drain Life 2d5→3d6** (thematic, but the sim leans on the AoE so this was minor). **No Poison Cloud nerf needed** — the Warlock leans on its own AoE, so the shared Drain Life buff never lifted it. Necromancer → **~21%** (Elf/Halfling).
+
+**Race buffs (later pass).** Dwarf was worst race (~11% best). **Dwarf STR 2→4, CON 3→4** (stepping meant STR needed +2, not +1, to move its melee) and **Orc CON 2→3**; both brute races now top out ~23% via Knight/Barbarian/Warrior. **Halfling `moveSpeed` 0.95→1.10** (user) reins in its kiting dominance across all its skirmisher combos.
+
+**Class touch-ups (later pass).** **Sorcerer** `mpPerLevel` 9→10 + `spellSpeed` 1.0→0.85 (→~22%). **Rogue** str/dex/con 1/4/1→2/5/2, `moveSpeed`→0.85 (Halfling Rogue is the top skirmisher ~26%).
+
+**Current state — see `tuningInfo/balance-report.txt`** (regenerate with `mvn test`). The field is well-balanced: **every race's best combo is ~22–26%**, **every class is viable on its best race** (~16% Cleric up to ~26% Rogue/Bard), each class has an identity-appropriate home race (brutes→Knight/Barbarian/Warrior, Elf→casters, Halfling→skirmishers, Human→flexible Bard), and clear race/class/weapon **mismatches stay low by design**. Overall ~mean 110, ~31/75 combos in the [80,200] band, ≤1 zero-win combo. Broader tuning notes and the sim's known fidelity caveats live in **`tuningInfo/tuning-notes.md`**.
 
 ---
 
@@ -139,12 +163,12 @@ The **only committed test** is the JUnit sim. During development I used many **t
 - Stat modifiers step every 2 → ±1 stat is often a no-op; prefer HP/MP/-perLevel knobs for reliable tuning.
 - Keep printed output ASCII (console encoding).
 - `l` = Look (not vi-east); east is `6`/right arrow.
-- Monsters need a theme (code roster) or a JSON `themes` list to spawn.
+- Monsters spawn by depth band `[minDepth, maxDepth]` (theme-independent); `boss` monsters are excluded from the random pool. `kobold_shaman` was an orphan (in no original roster) and is now spawnable on floors 1–2.
 - Editing `data/*.json` mods the game with no recompile (external dir overrides bundled).
 - The shaded jar (`target/ascii-roguelike.jar`) bundles Jackson + data and is the runnable artifact.
 
 ## Possible next steps / open threads
 - Smarter caster AI in the sim (open with AoE on packs, retreat-to-heal, prioritise high-tier tomes) to see the ceiling for Sorcerer/Necromancer.
-- Optionally move `LevelTheme` (tiles + rosters) to JSON too, for full theme modding.
-- Further rein in Ranger/Assassin if a tighter <25% spread is wanted.
+- Optionally move `LevelTheme` (cosmetic tiles/colours/descriptions) to JSON too, for full theme modding.
+- The top combos (Halfling Rogue, Human Bard ~24-26%) sit a touch above the ~20% target; nudge down if a tighter spread is wanted. Add sim fidelity (poison DoT, potion turn-cost) per `tuningInfo/tuning-notes.md` if more precise numbers are needed.
 - Save/load, gold shops, status bar polish, sound — none implemented.

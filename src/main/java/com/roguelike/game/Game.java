@@ -29,6 +29,11 @@ public class Game {
     public static final int MAP_WIDTH = 72;
     public static final int MAP_HEIGHT = 34;
 
+    /** The eight movement directions (orthogonal + diagonal), used by autoexplore. */
+    private static final int[][] DIRS8 = {
+            {0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}
+    };
+
     private final MessageLog log = new MessageLog();
     private final Player player;
 
@@ -38,6 +43,12 @@ public class Game {
 
     private int monstersSlain = 0;
     private int turns = 0;
+
+    // ---- action economy -------------------------------------------------
+    /** How near (Chebyshev) a monster must be to wake and join the action economy. */
+    private static final int AWARENESS = 10;
+    /** Total action-time the player has spent; monsters act to keep pace with it. */
+    private double playerClock = 0;
 
     // Targeting state.
     private Spell pendingSpell;
@@ -74,6 +85,7 @@ public class Game {
         Point start = level.getEntrance();
         player.setPosition(start.x(), start.y());
         if (!firstTime) player.restBetweenLevels();
+        playerClock = 0; // action economy is per-floor; fresh monsters sync on engage
         level.computeFov(player.getX(), player.getY(), FOV_RADIUS);
     }
 
@@ -116,7 +128,8 @@ public class Game {
             case '>' -> descend();
             case 'i' -> { if (!player.getInventory().isEmpty()) mode = Mode.INVENTORY;
                           else log.add("Your pack is empty.", MessageLog.DEFAULT); }
-            case 'z', 'c' -> openSpellbook();
+            case 'c' -> openSpellbook();
+            case 'z' -> autoExplore();
             case 'f' -> fireRangedWeapon();
             case 'l' -> beginLook();
             case '?' -> mode = Mode.HELP;
@@ -198,6 +211,7 @@ public class Game {
                     lines.add(describeMonster(m));
                     lines.add("HP " + m.getHp() + "/" + m.getMaxHp() + "   attack +" + m.attackPower()
                             + "   def " + m.defensePower());
+                    lines.add(String.format("Speed: move %.1f  attack %.1f", m.moveSpeed(), m.attackSpeed()));
                     String status = monsterStatus(m);
                     if (!status.isEmpty()) lines.add(status);
                 }
@@ -298,7 +312,7 @@ public class Game {
         if (m != null) {
             Combat.attack(player, m, log);
             if (!m.isAlive()) onMonsterKilled(m);
-            endPlayerTurn();
+            endPlayerTurn(weaponCost());
             return;
         }
         if (level.isWalkable(nx, ny)) {
@@ -319,6 +333,136 @@ public class Game {
         if (t == TileType.STAIRS_DOWN) {
             log.add("A staircase leads down. Press > to descend.", MessageLog.SYSTEM);
         }
+    }
+
+    // ---- autoexplore ----------------------------------------------------
+    /**
+     * Travel toward the nearest unexplored area, one step at a time, taking a
+     * real turn per move (so monsters act). Halts the moment an enemy or a
+     * previously-unseen item comes into view, or when nothing reachable is left
+     * to explore. Each step runs a breadth-first search over known-walkable
+     * tiles (8-directional, so diagonals are used) for the shortest route to the
+     * nearest "frontier" — an explored tile bordering the unknown.
+     */
+    private void autoExplore() {
+        if (player.isConfused()) {
+            log.add("You are too disoriented to explore carefully.", MessageLog.WARN);
+            return;
+        }
+        Monster inSight = nearestVisibleMonster();
+        if (inSight != null) {
+            log.add("Not while the " + inSight.getName() + " is in sight.", MessageLog.WARN);
+            return;
+        }
+        // Items already visible are ignored, so pressing z again walks past them.
+        java.util.Set<Long> knownItems = visibleItemKeys();
+
+        int maxSteps = level.width * level.height * 2;
+        boolean movedAny = false;
+        String stop = null;
+        for (int i = 0; i < maxSteps; i++) {
+            int[] dir = stepTowardUnexplored();
+            if (dir == null) {
+                stop = movedAny ? "You have explored everything you can reach here."
+                                : "There is nothing left to explore here.";
+                break;
+            }
+            int px = player.getX(), py = player.getY();
+            movePlayer(dir[0], dir[1]);
+            if (mode == Mode.DEAD || mode == Mode.VICTORY) return;
+            if (player.getX() == px && player.getY() == py) { // blocked unexpectedly
+                stop = "Your way is blocked.";
+                break;
+            }
+            movedAny = true;
+
+            Monster spotted = nearestVisibleMonster();
+            if (spotted != null) {
+                stop = "You spot the " + spotted.getName() + " and stop.";
+                break;
+            }
+            Item item = firstNewVisibleItem(knownItems);
+            if (item != null) {
+                stop = "You spot " + item.getName() + " nearby and stop.";
+                break;
+            }
+        }
+        log.add(stop == null ? "Autoexplore stops." : stop, MessageLog.SYSTEM);
+    }
+
+    private long cellKey(int x, int y) {
+        return (long) y * level.width + x;
+    }
+
+    private java.util.Set<Long> visibleItemKeys() {
+        java.util.Set<Long> keys = new java.util.HashSet<>();
+        for (int y = 0; y < level.height; y++) {
+            for (int x = 0; x < level.width; x++) {
+                if (level.isVisible(x, y) && level.itemAt(x, y) != null) keys.add(cellKey(x, y));
+            }
+        }
+        return keys;
+    }
+
+    private Item firstNewVisibleItem(java.util.Set<Long> ignore) {
+        for (int y = 0; y < level.height; y++) {
+            for (int x = 0; x < level.width; x++) {
+                if (level.isVisible(x, y) && level.itemAt(x, y) != null && !ignore.contains(cellKey(x, y))) {
+                    return level.itemAt(x, y);
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * BFS from the player over known-walkable, monster-free tiles for the
+     * nearest frontier. Returns the first step {dx,dy} of the shortest path to
+     * it, or null if none is reachable (level fully explored).
+     */
+    private int[] stepTowardUnexplored() {
+        int w = level.width, h = level.height;
+        int sx = player.getX(), sy = player.getY();
+        boolean[][] seen = new boolean[h][w];
+        int[][] fromX = new int[h][w];
+        int[][] fromY = new int[h][w];
+        java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
+        queue.add(new int[]{sx, sy});
+        seen[sy][sx] = true;
+        int[] goal = null;
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            int cx = c[0], cy = c[1];
+            if ((cx != sx || cy != sy) && isFrontier(cx, cy)) { goal = c; break; }
+            for (int[] d : DIRS8) {
+                int nx = cx + d[0], ny = cy + d[1];
+                if (!level.inBounds(nx, ny) || seen[ny][nx]) continue;
+                if (!level.isExplored(nx, ny) || !level.isWalkable(nx, ny)) continue;
+                if (level.monsterAt(nx, ny) != null) continue;
+                seen[ny][nx] = true;
+                fromX[ny][nx] = cx;
+                fromY[ny][nx] = cy;
+                queue.add(new int[]{nx, ny});
+            }
+        }
+        if (goal == null) return null;
+        int gx = goal[0], gy = goal[1];
+        while (!(fromX[gy][gx] == sx && fromY[gy][gx] == sy)) {
+            int px = fromX[gy][gx], py = fromY[gy][gx];
+            gx = px;
+            gy = py;
+        }
+        return new int[]{gx - sx, gy - sy};
+    }
+
+    /** An explored, walkable tile adjacent to at least one still-unexplored tile. */
+    private boolean isFrontier(int x, int y) {
+        if (!level.isWalkable(x, y)) return false;
+        for (int[] d : DIRS8) {
+            int nx = x + d[0], ny = y + d[1];
+            if (level.inBounds(nx, ny) && !level.isExplored(nx, ny)) return true;
+        }
+        return false;
     }
 
     private void onMonsterKilled(Monster m) {
@@ -566,7 +710,7 @@ public class Game {
     }
 
     private void handleSpellbookKey(int code, char lc) {
-        if (code == KeyEvent.VK_ESCAPE || lc == 'z' || lc == 'c') { mode = Mode.NORMAL; return; }
+        if (code == KeyEvent.VK_ESCAPE) { mode = Mode.NORMAL; return; }
         int index = lc - 'a';
         List<Spell> spells = player.getSpells();
         if (index < 0 || index >= spells.size()) return;
@@ -579,10 +723,33 @@ public class Game {
         if (spell.kind == Spell.Kind.HEAL) {
             castHeal(spell);
             mode = Mode.NORMAL;
+        } else if (spell.kind == Spell.Kind.BUFF) {
+            castBuff(spell);
+            mode = Mode.NORMAL;
+        } else if (spell.kind == Spell.Kind.DEFENSE) {
+            castDefense(spell);
+            mode = Mode.NORMAL;
         } else {
             pendingSpell = spell;
             beginTargeting();
         }
+    }
+
+    private void castBuff(Spell spell) {
+        player.spendMana(spell.mpCost);
+        int amount = spell.bonus + spellPowerBonus();
+        player.applyWeaponBuff(amount, spell.statusTurns);
+        log.add("You invoke " + spell.name + "; holy light wreathes your weapon (+"
+                + amount + " melee for " + spell.statusTurns + " turns).", MessageLog.MAGIC);
+        endPlayerTurn(spellCost());
+    }
+
+    private void castDefense(Spell spell) {
+        player.spendMana(spell.mpCost);
+        player.applyInvulnerability(spell.statusTurns);
+        log.add("You invoke " + spell.name + "; a shield of force renders you invulnerable for "
+                + spell.statusTurns + " turns.", MessageLog.MAGIC);
+        endPlayerTurn(spellCost());
     }
 
     private void castHeal(Spell spell) {
@@ -590,7 +757,7 @@ public class Game {
         int amount = spell.roll() + spellPowerBonus();
         player.heal(amount);
         log.add("You cast " + spell.name + " and heal " + amount + " HP.", MessageLog.MAGIC);
-        endPlayerTurn();
+        endPlayerTurn(spellCost());
     }
 
     /** Intelligence sharpens spellcraft: the INT modifier adds to spell power. */
@@ -651,20 +818,26 @@ public class Game {
             log.add("That target is out of range.", MessageLog.WARN);
             return;
         }
+        double cost;
         if (pendingSpell != null) {
             resolveSpell(pendingSpell, cursorX, cursorY);
             pendingSpell = null;
+            cost = spellCost();
         } else if (pendingScroll != null) {
             resolveScroll(pendingScroll, pendingScrollIndex, cursorX, cursorY);
             pendingScroll = null;
             pendingScrollIndex = -1;
+            cost = moveCost(); // reading a scroll is a general action
         } else if (pendingRanged) {
             if (!resolveRangedAttack()) return; // no valid target: keep aiming
             pendingRanged = false;
+            cost = weaponCost();
+        } else {
+            cost = moveCost();
         }
         // Don't clobber a VICTORY (or DEAD) that resolving the effect just set.
         if (!isOver()) mode = Mode.NORMAL;
-        endPlayerTurn();
+        endPlayerTurn(cost);
     }
 
     private void resolveSpell(Spell spell, int tx, int ty) {
@@ -761,15 +934,36 @@ public class Game {
         cursorY = next.getY();
     }
 
-    // ---- turn resolution ------------------------------------------------
+    // ---- turn resolution (action economy) ------------------------------
+    /** Cost of a move / general action for the player (class × racial movement speed). */
+    private double moveCost() { return player.moveSpeed(); }
+    /** Cost of casting a spell for the player (class spell speed). */
+    private double spellCost() { return player.spellSpeed(); }
+    /** Cost of an attack with the equipped weapon (weapon speed; 1.0 unarmed). */
+    private double weaponCost() {
+        Weapon w = player.getEquipment().getWeapon();
+        return w != null ? w.getSpeed() : 1.0;
+    }
+
+    /** A general player action (move, wait, pickup, quaff, read) costs move-time. */
     private void endPlayerTurn() {
+        endPlayerTurn(moveCost());
+    }
+
+    /**
+     * The player just spent {@code cost} action-time. Advance the player's clock,
+     * then let every engaged monster act until it has caught up to the player.
+     * A fast (low-cost) actor thus gets more actions than a slow (high-cost) one.
+     */
+    private void endPlayerTurn(double cost) {
         // If the killing blow this action ended the game, stop: the boss is
         // slain, so surviving monsters do not get to retaliate (a win stays a win).
         if (mode == Mode.VICTORY || mode == Mode.DEAD) return;
         turns++;
+        playerClock += cost;
         tickPlayerStatus();
         if (!player.isAlive()) { die(); return; }
-        processMonsters();
+        runMonsterEconomy();
         if (!player.isAlive()) { die(); return; }
         level.removeDead();
         level.computeFov(player.getX(), player.getY(), FOV_RADIUS);
@@ -780,37 +974,64 @@ public class Game {
         if (poison > 0) log.add("The poison burns (" + poison + " damage).", MessageLog.WARN);
     }
 
-    private void processMonsters() {
+    /**
+     * Run engaged monsters' actions until each has spent as much action-time as
+     * the player (its clock reaches playerClock). Monsters act cheapest-clock
+     * first so fast and slow monsters interleave correctly; a monster whose action
+     * costs less than the player's gets extra turns.
+     */
+    private void runMonsterEconomy() {
+        // Refresh which monsters are engaged. A monster newly waking syncs its clock
+        // to "now" so it does not fire a burst of catch-up actions.
         for (Monster m : level.monsters()) {
             if (!m.isAlive()) continue;
-            m.tickStatuses();
-            if (!m.isAlive()) { log.add("The " + m.getName() + " succumbs to poison.", MessageLog.GOOD);
-                                onMonsterKilled(m); continue; }
-            monsterAct(m);
+            boolean engaged = m.distanceTo(player) <= AWARENESS;
+            if (engaged && !m.isActive()) m.setActionClock(playerClock);
+            m.setActive(engaged);
+        }
+
+        int guard = 0;
+        int cap = level.monsters().size() * 200 + 100;
+        while (guard++ < cap) {
+            Monster next = null;
+            for (Monster m : level.monsters()) {
+                if (!m.isAlive() || !m.isActive()) continue;
+                if (m.getActionClock() >= playerClock) continue;
+                if (next == null || m.getActionClock() < next.getActionClock()) next = m;
+            }
+            if (next == null) break; // everyone has caught up to the player
+
+            // Each of a monster's own actions advances its statuses (poison/regen).
+            next.tickStatuses();
+            if (!next.isAlive()) {
+                log.add("The " + next.getName() + " succumbs to poison.", MessageLog.GOOD);
+                onMonsterKilled(next);
+                continue;
+            }
+            double c = monsterAct(next);
+            next.addActionTime(c);
             if (!player.isAlive()) return;
         }
     }
 
-    private void monsterAct(Monster m) {
+    /** Perform one monster action; returns the action-time it cost. */
+    private double monsterAct(Monster m) {
         int dist = m.distanceTo(player);
-        if (dist > 10) return; // asleep / unaware
 
         if (m.isConfused()) {
-            int dx = RNG.between(-1, 1);
-            int dy = RNG.between(-1, 1);
-            tryMonsterMove(m, dx, dy);
-            return;
+            tryMonsterMove(m, RNG.between(-1, 1), RNG.between(-1, 1));
+            return m.moveSpeed();
         }
 
         if (dist <= 1) {
             Combat.attack(m, player, log);
-            return;
+            return m.attackSpeed();
         }
 
         if (m.isRanged() && dist <= 5 && level.isVisible(m.getX(), m.getY())) {
             log.add("The " + m.getName() + " attacks from afar!", MessageLog.BAD);
             Combat.attack(m, player, log);
-            return;
+            return m.attackSpeed();
         }
 
         int dx = Integer.signum(player.getX() - m.getX());
@@ -820,6 +1041,7 @@ public class Game {
                 tryMonsterMove(m, 0, dy);
             }
         }
+        return m.moveSpeed();
     }
 
     private boolean tryMonsterMove(Monster m, int dx, int dy) {

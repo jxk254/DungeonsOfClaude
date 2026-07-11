@@ -6,7 +6,6 @@ import com.roguelike.util.GameData;
 import java.awt.Color;
 import java.util.Collection;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -46,14 +45,19 @@ public final class MonsterType {
     public final int xp;
     public final Trait trait;
     public final boolean boss;
+    /** Shallowest floor this monster may spawn on (1-10). */
     public final int minDepth;
-    /** Theme names this monster may spawn in, in addition to any code roster (may be empty). */
-    public final List<String> themes;
+    /** Deepest floor this monster may spawn on (1-10); it fades out past this. */
+    public final int maxDepth;
+    /** Time a move costs, in action-economy units (~1.0). */
+    public final double moveSpeed;
+    /** Time an attack costs, in action-economy units (~1.0). */
+    public final double attackSpeed;
 
     private MonsterType(String id, String name, char glyph, Color color, int maxHp, int attack,
                         int defense, int diceCount, int diceSides, int damageBonus,
-                        DamageType damageType, int xp, Trait trait, boolean boss, int minDepth,
-                        List<String> themes) {
+                        DamageType damageType, int xp, Trait trait, boolean boss, int minDepth, int maxDepth,
+                        double moveSpeed, double attackSpeed) {
         this.id = id;
         this.name = name;
         this.glyph = glyph;
@@ -69,7 +73,9 @@ public final class MonsterType {
         this.trait = trait;
         this.boss = boss;
         this.minDepth = minDepth;
-        this.themes = themes;
+        this.maxDepth = maxDepth;
+        this.moveSpeed = moveSpeed;
+        this.attackSpeed = attackSpeed;
     }
 
     static {
@@ -85,7 +91,8 @@ public final class MonsterType {
                     DamageType.valueOf(GameData.str(o, "damageType")),
                     GameData.intVal(o, "xp"), Trait.valueOf(GameData.str(o, "trait")),
                     GameData.boolVal(o, "boss"), GameData.intVal(o, "minDepth"),
-                    GameData.strList(o, "themes")));
+                    o.containsKey("maxDepth") ? GameData.intVal(o, "maxDepth") : 10,
+                    GameData.doubleOr(o, "moveSpeed", 1.0), GameData.doubleOr(o, "attackSpeed", 1.0)));
         }
     }
 

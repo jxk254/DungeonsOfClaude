@@ -3,8 +3,10 @@ package com.roguelike.map;
 import java.awt.Color;
 
 /**
- * The look-and-feel and monster roster for a single depth. There are ten,
- * one per dungeon level, so both scenery and mobs change as you descend.
+ * The look-and-feel of a single depth: wall/floor/decor glyphs, colours and
+ * descriptions. There are ten, one per dungeon level, so the scenery changes as
+ * you descend. Themes are purely cosmetic — which monsters spawn is decided
+ * solely by each monster's {@code minDepth} (see {@code DungeonGenerator}).
  */
 public final class LevelTheme {
 
@@ -23,7 +25,6 @@ public final class LevelTheme {
     public final double decorBlockChance;
 
     public final Color stairsColor;
-    public final String[] monsterIds;
 
     // Human-readable names/descriptions used by the "look" command.
     public final String wallDesc;
@@ -34,7 +35,7 @@ public final class LevelTheme {
     private LevelTheme(String name, char wallGlyph, Color wallColor, char floorGlyph, Color floorColor,
                        char decorFloorGlyph, Color decorFloorColor, double decorFloorChance,
                        char decorBlockGlyph, Color decorBlockColor, double decorBlockChance,
-                       Color stairsColor, String[] monsterIds,
+                       Color stairsColor,
                        String wallDesc, String floorDesc, String decorFloorDesc, String decorBlockDesc) {
         this.name = name;
         this.wallGlyph = wallGlyph;
@@ -48,7 +49,6 @@ public final class LevelTheme {
         this.decorBlockColor = decorBlockColor;
         this.decorBlockChance = decorBlockChance;
         this.stairsColor = stairsColor;
-        this.monsterIds = monsterIds;
         this.wallDesc = wallDesc;
         this.floorDesc = floorDesc;
         this.decorFloorDesc = decorFloorDesc;
@@ -62,8 +62,6 @@ public final class LevelTheme {
                     ',', new Color(0x6B5A3E), 0.06,
                     'O', new Color(0x9AA0A6), 0.02,
                     new Color(0xE8D24A),
-                    new String[]{"rat", "giant_rat", "bat", "kobold", "goblin", "goblin_archer",
-                            "cockroach", "sewer_snake", "giant_bat", "hobgoblin"},
                     "Mortared stone wall, damp and mossy.",
                     "A worn flagstone floor.",
                     "Scattered rubble and grit.",
@@ -74,8 +72,6 @@ public final class LevelTheme {
                     '.', new Color(0x5A4A34), 0.05,
                     '^', new Color(0x9AA0A6), 0.05,
                     new Color(0xE8D24A),
-                    new String[]{"bat", "giant_bat", "cave_spider", "giant_spider", "troglodyte",
-                            "rockworm", "myconid", "deep_gnome", "cave_bear", "kobold"},
                     "Rough natural rock, cold to the touch.",
                     "Uneven cavern floor.",
                     "Loose gravel and pebbles.",
@@ -86,8 +82,6 @@ public final class LevelTheme {
                     ',', new Color(0xC8C8C0), 0.05,
                     '+', new Color(0x8A8F98), 0.03,
                     new Color(0xB07CE0),
-                    new String[]{"skeleton", "skeleton_archer", "zombie", "ghoul", "wight",
-                            "wraith", "skeletal_knight", "lich_acolyte", "bat"},
                     "Carved crypt stone etched with epitaphs.",
                     "A dust-choked burial floor.",
                     "A litter of yellowed bones.",
@@ -98,8 +92,6 @@ public final class LevelTheme {
                     '"', new Color(0x5BA85B), 0.14,
                     'T', new Color(0x2A5A2A), 0.06,
                     new Color(0xE8D24A),
-                    new String[]{"wolf", "dire_wolf", "giant_bee", "boar", "bandit", "harpy",
-                            "dryad", "treant", "giant_spider"},
                     "An impenetrable wall of thorny growth.",
                     "Soft mossy forest floor.",
                     "Tall swaying grass.",
@@ -110,8 +102,6 @@ public final class LevelTheme {
                     '~', new Color(0x4E7E6E), 0.12,
                     '&', new Color(0x5A7A3A), 0.05,
                     new Color(0xE8D24A),
-                    new String[]{"green_slime", "giant_leech", "bullywug", "lizardman",
-                            "bog_serpent", "will_o_wisp", "mud_golem", "giant_bee"},
                     "A muddy bank tangled with roots.",
                     "Boggy, sucking ground.",
                     "Shallow murky water.",
@@ -122,8 +112,6 @@ public final class LevelTheme {
                     '*', new Color(0xFFFFFF), 0.08,
                     '^', new Color(0x8FD8FF), 0.05,
                     new Color(0xB07CE0),
-                    new String[]{"ice_sprite", "frost_wolf", "ice_elemental", "yeti",
-                            "white_wyrmling", "frost_giant", "bat"},
                     "A wall of solid glacial ice.",
                     "A treacherous sheet of frozen ground.",
                     "Glittering frost crystals.",
@@ -134,8 +122,6 @@ public final class LevelTheme {
                     '.', new Color(0x8A3A1E), 0.05,
                     '~', new Color(0xFF6A2A), 0.07,
                     new Color(0xFFE24A),
-                    new String[]{"fire_imp", "salamander", "hellhound", "fire_elemental",
-                            "magma_golem", "fire_drake"},
                     "Cooled black obsidian, radiating heat.",
                     "Scorched, cracked bedrock.",
                     "Smouldering embers.",
@@ -146,8 +132,6 @@ public final class LevelTheme {
                     ',', new Color(0x7A7568), 0.07,
                     'O', new Color(0x9A9588), 0.05,
                     new Color(0xE8D24A),
-                    new String[]{"gargoyle", "animated_armor", "cultist", "specter",
-                            "stone_golem", "harpy", "bandit"},
                     "Crumbling ancient masonry.",
                     "Cracked, root-split flagstones.",
                     "Broken debris and shattered tile.",
@@ -158,8 +142,6 @@ public final class LevelTheme {
                     '.', new Color(0x442E52), 0.05,
                     '^', new Color(0xE0503C), 0.05,
                     new Color(0xE0503C),
-                    new String[]{"imp", "demon_hound", "succubus", "shadow_fiend",
-                            "lesser_demon", "abyssal_knight"},
                     "A pulsing wall of dark, veined stone.",
                     "Cold obsidian etched with faint runes.",
                     "Faintly glowing infernal runes.",
@@ -170,7 +152,6 @@ public final class LevelTheme {
                     '$', new Color(0xF2C64B), 0.08,
                     '^', new Color(0x8A6A2A), 0.04,
                     new Color(0xF2C64B),
-                    new String[]{"dragonguard", "dragon_cultist", "drake", "wyvern", "young_dragon"},
                     "Soot-blackened stone, scored by talons.",
                     "A floor strewn with cinders and coin.",
                     "A glinting heap of scattered treasure.",

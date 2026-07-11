@@ -74,6 +74,21 @@ public final class GameData {
         throw new IllegalArgumentException("Field '" + key + "' is not a number: " + v);
     }
 
+    /** Required numeric field read as a double (accepts ints too). */
+    public static double doubleVal(Map<String, Object> o, String key) {
+        Object v = require(o, key);
+        if (v instanceof Number n) return n.doubleValue();
+        throw new IllegalArgumentException("Field '" + key + "' is not a number: " + v);
+    }
+
+    /** Optional numeric field read as a double; returns {@code def} if absent. */
+    public static double doubleOr(Map<String, Object> o, String key, double def) {
+        Object v = o.get(key);
+        if (v == null) return def;
+        if (v instanceof Number n) return n.doubleValue();
+        throw new IllegalArgumentException("Field '" + key + "' is not a number: " + v);
+    }
+
     public static boolean boolVal(Map<String, Object> o, String key) {
         Object v = require(o, key);
         if (v instanceof Boolean b) return b;
