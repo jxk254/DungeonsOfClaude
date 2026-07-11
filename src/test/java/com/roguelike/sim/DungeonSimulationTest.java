@@ -56,6 +56,9 @@ class DungeonSimulationTest {
     private static final int MAP_H = Game.MAP_HEIGHT;
     /** Safety cap on individual actions in one duel (each side's attack is one action). */
     private static final int DUEL_ACTION_CAP = 4000;
+    /** A spellcaster with at least this much STR fights in melee (e.g. the Paladin)
+     *  instead of kiting; weaker-armed casters keep their distance. */
+    private static final int MELEE_CASTER_MIN_STR = 3;
     /** No message log in the sim: Combat.attack accepts null and skips string-building. */
     private static final MessageLog NO_LOG = null;
 
@@ -150,16 +153,21 @@ class DungeonSimulationTest {
 
         // Kiting: fire while a melee monster crosses the gap. Ranged monsters shoot
         // back from afar, so there is no free window against them.
-        boolean canKite = !m.isRanged() && (p.usesRangedWeapon() || (caster && hasAnyDamageSpell(p)));
+        // Anyone holding a ranged weapon kites; a spell-kiter does too, but a melee
+        // holy warrior (Paladin, STR>=3) wades straight in even with damage spells.
+        boolean canKite = !m.isRanged() && (p.usesRangedWeapon()
+                || (caster && hasAnyDamageSpell(p) && p.getCharClass().strBonus < MELEE_CASTER_MIN_STR));
         if (canKite) {
-            int steps = RNG.between(4, 8); // tiles the monster must close under fire
+            // A faster-moving hero backpedals more effectively, so the monster must
+            // cover more ground under fire (more free shots); a slow hero, fewer.
+            int steps = (int) Math.round(RNG.between(4, 8) / p.moveSpeed());
             while (steps > 0 && m.isAlive() && p.isAlive()) {
                 if (pClock <= mClock) {
-                    double cost = rangedAction(p, m, st, foes, r, depth);
-                    if (cost <= 0) break; // out of ammo/mana -> let it close, then melee
+                    double cost = playerAction(p, m, st, foes, r, depth, true);
+                    if (cost <= 0) break; // can only melee -> let it close, then melee
                     pClock += cost;
                     p.tickStatuses();
-                    healIfLow(p, st);
+                    quaffIfLow(p, st);
                     // Imperfect kite: terrain/other foes occasionally let it snatch a blow.
                     if (RNG.chance(0.12)) Combat.attack(m, p, NO_LOG);
                 } else {
@@ -173,17 +181,9 @@ class DungeonSimulationTest {
         int guard = 0;
         while (m.isAlive() && p.isAlive() && guard++ < DUEL_ACTION_CAP) {
             if (pClock <= mClock) {
-                if (caster && p.getMp() == 0 && st.manaPotions > 0) { p.restoreMana(25); st.manaPotions--; }
-                double cost;
-                if (caster && castDamageSpell(p, m, foes, r, depth)) {
-                    cost = p.getCharClass().spellSpeed;
-                } else {
-                    Combat.attack(p, m, NO_LOG);
-                    cost = weaponCost(p);
-                }
-                pClock += cost;
+                pClock += playerAction(p, m, st, foes, r, depth, false);
                 p.tickStatuses();
-                healIfLow(p, st);
+                quaffIfLow(p, st);
             } else {
                 Combat.attack(m, p, NO_LOG);
                 mClock += m.attackSpeed();
@@ -193,42 +193,111 @@ class DungeonSimulationTest {
         return !m.isAlive() && p.isAlive();
     }
 
+    /**
+     * The hero takes one action and returns its action-time cost. Priority:
+     * emergency heal (spell, else potion) when badly hurt, then a damage spell,
+     * then a weapon strike. Healing and quaffing cost the turn just like in the
+     * game, so sustain trades against offense. In ranged mode returns 0 when the
+     * hero can only melee, so the caller lets the monster close in.
+     */
+    private double playerAction(Player p, Monster m, SimState st, List<Monster> foes,
+                                ComboResult r, int depth, boolean ranged) {
+        boolean caster = p.getCharClass().isSpellcaster();
+
+        // Emergency self-heal (a healer's signature) spends the whole turn, trading
+        // offence for sustain. Potions are handled separately as a free quaff, so a
+        // heal-less class is unaffected and only true casters pay the tempo cost.
+        if (p.getHp() < p.getMaxHp() * 0.4) {
+            Spell h = bestAffordableHeal(p);
+            if (h != null) {
+                p.spendMana(h.mpCost);
+                p.heal(h.roll() + Math.max(0, Player.statMod(p.effIntelligence())));
+                return p.spellSpeed();
+            }
+        }
+
+        // Melee fighter (holding a melee weapon): keep a melee empowerment up, then wade in.
+        if (!p.usesRangedWeapon() && p.getWeaponBuffTurns() == 0) {
+            Spell b = affordableBuff(p);
+            if (b != null) {
+                p.spendMana(b.mpCost);
+                p.applyWeaponBuff(b.bonus + Math.max(0, Player.statMod(p.effIntelligence())), b.statusTurns);
+                return p.spellSpeed();
+            }
+        }
+
+        // Toe-to-toe, a caster with a ward (e.g. Shield) keeps invulnerability up.
+        if (!ranged && caster && !p.isInvulnerable()) {
+            Spell d = affordableDefense(p);
+            if (d != null) {
+                p.spendMana(d.mpCost);
+                p.applyInvulnerability(d.statusTurns);
+                return p.spellSpeed();
+            }
+        }
+
+        // Ranged-style caster: blast with the best damage spell if able (top up mana first).
+        if (caster && prefersRangedStyle(p) && hasAnyDamageSpell(p)) {
+            if (!hasAffordableDamageSpell(p) && st.manaPotions > 0) { p.restoreMana(25); st.manaPotions--; }
+            if (castDamageSpell(p, m, foes, r, depth)) return p.spellSpeed();
+        }
+
+        // Otherwise a weapon strike; at range only if a ranged weapon is held.
+        if (ranged && !p.usesRangedWeapon()) return 0;
+        Combat.attack(p, m, NO_LOG);
+        return weaponCost(p);
+    }
+
+    /** A BUFF-kind spell (e.g. Divine Aura) the player currently has mana for, or null. */
+    private Spell affordableBuff(Player p) {
+        for (Spell s : p.getSpells()) {
+            if (s.kind == Spell.Kind.BUFF && p.getMp() >= s.mpCost) return s;
+        }
+        return null;
+    }
+
+    /** A DEFENSE-kind spell (e.g. Shield) the player currently has mana for, or null. */
+    private Spell affordableDefense(Player p) {
+        for (Spell s : p.getSpells()) {
+            if (s.kind == Spell.Kind.DEFENSE && p.getMp() >= s.mpCost) return s;
+        }
+        return null;
+    }
+
     /** The equipped weapon's attack cost in action-economy units; 1.0 if unarmed. */
     private double weaponCost(Player p) {
         Weapon w = p.getEquipment().getWeapon();
         return w != null ? w.getSpeed() : 1.0;
     }
 
-    private void healIfLow(Player p, SimState st) {
-        if (p.isAlive() && p.getHp() < p.getMaxHp() * 0.4 && st.healPotions > 0) {
+    /**
+     * Free emergency potion quaff, but only for a hero who cannot cast a heal right
+     * now (no heal spell, or out of mana). Casters instead spend a turn on their
+     * heal spell (in {@link #playerAction}); this keeps the two from double-dipping.
+     */
+    private void quaffIfLow(Player p, SimState st) {
+        if (p.isAlive() && p.getHp() < p.getMaxHp() * 0.4
+                && st.healPotions > 0 && bestAffordableHeal(p) == null) {
             p.heal(30);
             st.healPotions--;
         }
     }
 
+    /** The strongest HEAL-kind spell the player currently has mana for, or null. */
+    private Spell bestAffordableHeal(Player p) {
+        Spell best = null;
+        double bestAvg = -1;
+        for (Spell s : p.getSpells()) {
+            if (s.kind != Spell.Kind.HEAL || p.getMp() < s.mpCost) continue;
+            double avg = s.diceCount * (s.diceSides + 1) / 2.0 + s.bonus;
+            if (avg > bestAvg) { bestAvg = avg; best = s; }
+        }
+        return best;
+    }
+
     private void slay(Player p, Monster m, ComboResult r, int depth) {
         r.recordKill(depth, m.getName());
         p.gainXp(m.getXpReward()); // level up as in the real game (raises HP/MP/stats)
-    }
-
-    /**
-     * One ranged action (cast a damage spell, topping up mana if needed, else loose
-     * an arrow). Returns the action-time cost it consumed, or 0 if the player could
-     * not act (no mana and no ranged weapon).
-     */
-    private double rangedAction(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
-        if (p.getCharClass().isSpellcaster() && hasAnyDamageSpell(p)) {
-            if (!hasAffordableDamageSpell(p) && st.manaPotions > 0) {
-                p.restoreMana(25);
-                st.manaPotions--;
-            }
-            if (castDamageSpell(p, m, foes, r, depth)) return p.getCharClass().spellSpeed;
-        }
-        if (p.usesRangedWeapon()) {
-            Combat.attack(p, m, NO_LOG);
-            return weaponCost(p);
-        }
-        return 0;
     }
 
     private boolean hasAnyDamageSpell(Player p) {
@@ -302,10 +371,20 @@ class DungeonSimulationTest {
         p.refreshEquipmentBonuses();
     }
 
+    /**
+     * Does this hero fight at range (kiting) rather than in melee? Rangers and most
+     * casters do; but a strong-armed holy warrior (Paladin, STR>=3) wades in with a
+     * melee weapon and leans on melee buffs like Divine Aura.
+     */
+    private boolean prefersRangedStyle(Player p) {
+        CharClass c = p.getCharClass();
+        return c.prefersRanged || (c.isSpellcaster() && c.strBonus < MELEE_CASTER_MIN_STR);
+    }
+
     private void equipBestWeapon(Player p, SimState st) {
-        // Rangers and spellcasters want a ranged weapon so they can kite (casters
-        // fall back to a bow once mana runs out); everyone else takes raw damage.
-        boolean prefersRanged = p.getCharClass().prefersRanged || p.getCharClass().isSpellcaster();
+        // Ranged-style heroes want a ranged weapon so they can kite; melee-style
+        // heroes (incl. the Paladin) take the biggest-damage weapon they can swing.
+        boolean prefersRanged = prefersRangedStyle(p);
         Weapon best = null;
         double bestScore = -1;
         for (Weapon w : st.ownedWeapons) {

@@ -51,18 +51,25 @@ and does not affect spawning. `boss` monsters are never placed by the random
 spawner (the final dragon is placed by the game).
 
 ## `spells.json`
-`id`, `name`, `mp` (mana cost), `kind` (`DAMAGE HEAL DRAIN POISON CONFUSE`),
+`id`, `name`, `mp` (mana cost), `kind` (`DAMAGE HEAL DRAIN POISON CONFUSE BUFF DEFENSE`),
 `dice`, `sides`, `bonus`, `damageType`, `range` (0 = self), `radius`
-(0 = single tile, >0 = area), `statusTurns` (for POISON/CONFUSE), `minDepth`,
-`minInt` (Intelligence required to study a tome of it).
+(0 = single tile, >0 = area), `statusTurns` (POISON/CONFUSE duration, or BUFF/DEFENSE
+duration in turns), `minDepth`, `minInt` (Intelligence required to study a tome of it).
+A `BUFF` spell is self-cast and empowers the caster's melee strikes by
+`bonus + INT modifier` for `statusTurns` turns (e.g. Divine Aura). A `DEFENSE`
+spell is self-cast and makes the caster fully invulnerable for `statusTurns` turns
+(e.g. Shield).
 Every spell automatically gets a matching **Tome of _\<name\>_** that drops as
 loot (gated by `minDepth`) and is learned by reading it (requires `minInt`).
 
 ## `races.json`
 `id`, `name`, `str`, `dex`, `int`, `con` (attribute modifiers added to the base
-of 10), `description`. The order entries appear in the file is the order shown on
-the race-select screen. Add an object to define a brand-new playable race; it is
-discovered automatically at launch (no recompile).
+of 10), `moveSpeed` (action-economy movement multiplier; optional, default 1.0;
+higher = slower, e.g. Dwarf 1.05, Elf/Halfling 0.95), `description`. The order
+entries appear in the file is the order shown on the race-select screen. Add an
+object to define a brand-new playable race; it is discovered automatically at
+launch (no recompile). Effective player move cost = class `moveSpeed` × race
+`moveSpeed`; it governs movement/kiting, not melee attack speed (that's the weapon).
 
 ## `classes.json`
 `id`, `name`, `str`, `dex`, `int`, `con` (attribute bonuses), `hpBase`,

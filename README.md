@@ -148,7 +148,7 @@ Press `Esc` (or `l` again) to stop looking. Looking never consumes a turn.
   confusion, regeneration, fire). Each has a **depth band** (minimum and maximum
   floor), and that alone decides where it spawns, so dangerous monsters never
   appear too early and weak ones fade out as you descend; difficulty scales with depth.
-- **155 distinct items** (roster inspired by DCSS, NetHack and Angband):
+- **157 distinct items** (roster inspired by DCSS, NetHack and Angband):
   - **57 weapons** — daggers, swords, axes, polearms, maces, thrown & ranged
     weapons, caster implements, and rare elemental/demonic/holy blades.
   - **34 armour pieces** across six slots — body armour (rags to dragon
@@ -156,12 +156,13 @@ Press `Esc` (or `l` again) to stop looking. Looking never consumes a turn.
   - **12 rings & amulets** granting attribute and combat bonuses.
   - **19 potions & scrolls** — healing, mana, stat/vitality boosts,
     experience, teleport, mapping, lightning, fireball, fear and torment.
-  - **33 spell tomes** — one for every spell, studied (`i`, then the letter) to
+  - **35 spell tomes** — one for every spell, studied (`i`, then the letter) to
     learn it permanently.
-- **33 spells** (Dungeons & Dragons-inspired) across damage, healing, life-drain,
-  poison and confusion, including area-of-effect blasts — from Ray of Frost and
-  Cure Wounds up to Cone of Cold, Disintegrate and Meteor Swarm. You start with
-  your class's spells and learn more from tomes.
+- **35 spells** (Dungeons & Dragons-inspired) across damage, healing, life-drain,
+  poison, confusion, a melee empowerment (Divine Aura) and a protective ward
+  (Shield), including area-of-effect blasts — from Ray of Frost and Cure Wounds up
+  to Cone of Cold, Disintegrate and Meteor Swarm. You start with your class's
+  spells and learn more from tomes.
 - **Depth-gated loot** — every item has a minimum floor, so the stronger gear
   (plate, dragon armours, elemental/demonic weapons, jewellery, potent
   potions/scrolls, high-level spell tomes) only starts appearing on deeper

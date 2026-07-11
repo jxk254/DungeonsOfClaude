@@ -1,0 +1,75 @@
+# Balance tuning notes
+
+How the game is balanced, what levers exist, and how far to trust the numbers.
+The raw per-combo results live in [`balance-report.txt`](balance-report.txt);
+regenerate both by running `mvn test` (75 race×class combos × 1,000 runs each).
+
+## Goal
+
+**Viable builds ~20% win rate; mismatches may do much worse.** A "viable build"
+is a race/class pairing that matches the class's identity (a brute-race Knight, an
+Elf caster, a Halfling skirmisher). A mismatch (Orc Mage, Dwarf Ranger, Elf
+Barbarian) *should* be weak — that's intended, not a bug.
+
+## Where balance lives
+
+All race/class/item/spell numbers are **data-driven JSON** (`data/*.json`); no
+recompile is needed to retune — edit the JSON and re-run `mvn test`. The main
+levers, roughly in order of impact:
+
+- **Weapon `speed`** — attack action cost. Compressed, perception-preserving curve:
+  daggers ~0.8, one-handers 1.0, thrown/2H-melee ~1.2, heavy 2H ~1.3, bows 1.45–1.5
+  (higher = slower = the enemy gets more turns per swing).
+- **Class `spellSpeed`** — cast action cost (weak casters cast faster, e.g. 0.8).
+- **Racial `moveSpeed`** — movement/kiting cost (Elf fast, Dwarf slow, Halfling was
+  slowed to 1.10 to rein in its kiting). Effective player move = class × race.
+  **Does not affect melee attack tempo** (that's weapon speed) — only movement/kiting.
+- **Class HP** (`hpBase`/`hpPerLevel`) — survivability. Scales with CON, so HP
+  buffs self-target the sturdy/brute races (the natural melee fit).
+- **Spells / kits** — a class's identity spells. New kinds added for holy/arcane
+  identity: `BUFF` (Divine Aura — melee empowerment) and `DEFENSE` (Shield — turns
+  of invulnerability). Decoupling shared spells (Cleric got `guiding_bolt` instead
+  of the Paladin's `smite`) lets each class tune independently.
+- **Stats** (STR/DEX/INT/CON) — coarse, and **modifiers step every 2 points**, so a
+  ±1 change is often a no-op; prefer ±2 or the finer speed/HP levers.
+
+## Current picture (see `balance-report.txt` for exact numbers)
+
+- Every **race** has a ~22–26% best combo; every **class** is viable on its best
+  race (~16% Cleric → ~26% Rogue/Bard).
+- Each class has an identity-appropriate home race: brutes (Orc/Dwarf) → Knight /
+  Barbarian / Warrior; Elf → casters (Sorcerer/Mage/Warlock/Necromancer); Halfling
+  → nimble skirmishers (Rogue/Monk/Ranger/Assassin); Human → flexible (Bard).
+- ~31 of 75 combos land in the 80–200 (8–20%) band; only clear mismatches fall
+  near zero.
+
+## How faithful is the sim? (accuracy caveats)
+
+The sim is a **reasonable model for *relative* balance, not a precise absolute
+win-rate predictor.** What's exact vs. simplified:
+
+**Faithful (shares real engine code):** combat (`Combat.attack` — hit/crit/damage/
+on-hit traits/Divine Aura/Shield), the action economy (speed clocks), XP/leveling,
+25%-rest-between-floors, stat→derived math, spell-power (`+max(0, INT mod)`).
+
+**Simplified (deliberate) — watch these when reading results:**
+- **Kiting** is modelled as free shots while one melee monster closes (≈`4–8 /
+  moveSpeed`, +12% chance it lands a hit), engaging monsters one at a time. This
+  assumes clean 1v1 approaches and so **slightly favours ranged/kiting builds** over
+  what packs/corridors allow in real play.
+- **Potions** are a *free* emergency quaff at a flat 30 HP (real game: they cost a
+  turn and heal the potion's own magnitude, 15/25/40). This **slightly favours
+  melee/potion-reliant builds** — partially cancelling the kiting bias.
+- **Unmodelled consumables:** the sim only uses heal/mana potions; it ignores
+  stat/XP-boost potions and offensive scrolls (fireball/lightning/fear/torment).
+  Real players are a bit stronger than the sim shows — but ~uniformly, so relative
+  ranking is largely unaffected.
+- **Poison spells** deal only their immediate damage in the sim (the damage-over-
+  time is dropped), so Poison Cloud / Cloudkill are **undervalued** — Assassin/
+  Warlock are probably a touch stronger in real play.
+- **AoE** hits a fixed target + `radius×2` extra foes at full damage (real game:
+  everyone within the radius of the aim tile — depends on clustering).
+- **Player confusion** from CONFUSE monsters is ignored (sim slightly over-rates
+  survival against them).
+- The sim assumes an **aggressive full-clear** of every floor (max XP, max risk); a
+  rush-the-stairs player would level slower but fight less.

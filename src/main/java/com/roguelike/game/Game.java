@@ -73,7 +73,6 @@ public class Game {
     public Mode getMode() { return mode; }
     public int getMonstersSlain() { return monstersSlain; }
     public int getTurns() { return turns; }
-    public double getPlayerClock() { return playerClock; }
     public int getCursorX() { return cursorX; }
     public int getCursorY() { return cursorY; }
     public Spell getPendingSpell() { return pendingSpell; }
@@ -724,10 +723,33 @@ public class Game {
         if (spell.kind == Spell.Kind.HEAL) {
             castHeal(spell);
             mode = Mode.NORMAL;
+        } else if (spell.kind == Spell.Kind.BUFF) {
+            castBuff(spell);
+            mode = Mode.NORMAL;
+        } else if (spell.kind == Spell.Kind.DEFENSE) {
+            castDefense(spell);
+            mode = Mode.NORMAL;
         } else {
             pendingSpell = spell;
             beginTargeting();
         }
+    }
+
+    private void castBuff(Spell spell) {
+        player.spendMana(spell.mpCost);
+        int amount = spell.bonus + spellPowerBonus();
+        player.applyWeaponBuff(amount, spell.statusTurns);
+        log.add("You invoke " + spell.name + "; holy light wreathes your weapon (+"
+                + amount + " melee for " + spell.statusTurns + " turns).", MessageLog.MAGIC);
+        endPlayerTurn(spellCost());
+    }
+
+    private void castDefense(Spell spell) {
+        player.spendMana(spell.mpCost);
+        player.applyInvulnerability(spell.statusTurns);
+        log.add("You invoke " + spell.name + "; a shield of force renders you invulnerable for "
+                + spell.statusTurns + " turns.", MessageLog.MAGIC);
+        endPlayerTurn(spellCost());
     }
 
     private void castHeal(Spell spell) {
@@ -913,10 +935,10 @@ public class Game {
     }
 
     // ---- turn resolution (action economy) ------------------------------
-    /** Cost of a move / general action for the player (class movement speed). */
-    private double moveCost() { return player.getCharClass().moveSpeed; }
+    /** Cost of a move / general action for the player (class × racial movement speed). */
+    private double moveCost() { return player.moveSpeed(); }
     /** Cost of casting a spell for the player (class spell speed). */
-    private double spellCost() { return player.getCharClass().spellSpeed; }
+    private double spellCost() { return player.spellSpeed(); }
     /** Cost of an attack with the equipped weapon (weapon speed; 1.0 unarmed). */
     private double weaponCost() {
         Weapon w = player.getEquipment().getWeapon();

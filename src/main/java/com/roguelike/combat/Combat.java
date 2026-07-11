@@ -21,6 +21,13 @@ public final class Combat {
      * built — the resolution itself is identical, so callers share one code path.
      */
     public static void attack(Entity attacker, Entity defender, MessageLog log) {
+        // A protective ward (e.g. Shield) makes the target briefly invulnerable.
+        if (defender instanceof Player warded && warded.isInvulnerable()) {
+            if (log != null) log.add("Your ward turns aside " + object(attacker) + "'s attack.",
+                    MessageLog.SYSTEM);
+            return;
+        }
+
         int roll = RNG.roll(1, 20) + attacker.attackPower();
         int target = 10 + defender.defensePower();
 
@@ -35,6 +42,12 @@ public final class Combat {
         boolean crit = roll - attacker.attackPower() == 20;
         int damage = attacker.rollDamage();
         if (crit) damage *= 2;
+        // A melee empowerment (e.g. Divine Aura) adds holy might to the player's
+        // melee strikes only — ranged attacks don't benefit.
+        if (attacker instanceof Player pl) {
+            Weapon w = pl.getEquipment().getWeapon();
+            if (w != null && !w.isRanged()) damage += pl.weaponDamageBonus();
+        }
         defender.damage(damage);
 
         if (log != null) {

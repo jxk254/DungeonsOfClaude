@@ -25,16 +25,19 @@ public final class Race {
     public final int dexMod;
     public final int intMod;
     public final int conMod;
+    /** Racial movement-time multiplier (~1.0); higher = slower (e.g. dwarves), lower = faster (elves). */
+    public final double moveSpeed;
     public final String description;
 
     private Race(String id, String displayName, int strMod, int dexMod, int intMod, int conMod,
-                 String description) {
+                 double moveSpeed, String description) {
         this.id = id;
         this.displayName = displayName;
         this.strMod = strMod;
         this.dexMod = dexMod;
         this.intMod = intMod;
         this.conMod = conMod;
+        this.moveSpeed = moveSpeed;
         this.description = description;
     }
 
@@ -45,6 +48,7 @@ public final class Race {
                     id, GameData.str(o, "name"),
                     GameData.intVal(o, "str"), GameData.intVal(o, "dex"),
                     GameData.intVal(o, "int"), GameData.intVal(o, "con"),
+                    GameData.doubleOr(o, "moveSpeed", 1.0),
                     GameData.str(o, "description"));
             BY_ID.put(id, race);
             ORDER.add(race);

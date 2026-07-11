@@ -2,7 +2,6 @@ package com.roguelike.map;
 
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.MonsterType;
-import com.roguelike.item.Item;
 import com.roguelike.item.ItemRegistry;
 import com.roguelike.util.Point;
 import com.roguelike.util.RNG;

@@ -366,8 +366,8 @@ public class GamePanel extends JPanel {
         textCol(g, col, row++, "Attack  +" + player.attackPower() + "   Def " + player.defensePower(), TEXT);
         CharClass pcc = player.getCharClass();
         Weapon pw = player.getEquipment().getWeapon();
-        String spd = String.format("Spd: mv %.1f  atk %.1f", pcc.moveSpeed, pw != null ? pw.getSpeed() : 1.0);
-        if (pcc.isSpellcaster()) spd += String.format("  cast %.1f", pcc.spellSpeed);
+        String spd = String.format("Spd: mv %.2f  atk %.2f", player.moveSpeed(), pw != null ? pw.getSpeed() : 1.0);
+        if (pcc.isSpellcaster()) spd += String.format("  cast %.2f", pcc.spellSpeed);
         textCol(g, col, row++, spd, DIM);
         row++;
 
@@ -599,6 +599,8 @@ public class GamePanel extends JPanel {
             case DRAIN -> "drain " + sp.diceCount + "d" + sp.diceSides;
             case POISON -> "poison cloud";
             case CONFUSE -> "confuse foe";
+            case BUFF -> "+melee " + sp.statusTurns + "t";
+            case DEFENSE -> "invuln " + sp.statusTurns + "t";
         };
     }
 

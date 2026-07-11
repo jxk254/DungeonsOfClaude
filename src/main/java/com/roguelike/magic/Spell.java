@@ -11,7 +11,9 @@ public class Spell {
         HEAL,     // restores caster HP
         DRAIN,    // damages target, heals caster for half
         POISON,   // damages + poisons target(s)
-        CONFUSE   // confuses target(s)
+        CONFUSE,  // confuses target(s)
+        BUFF,     // self-buff: empowers the caster's melee strikes for a time
+        DEFENSE   // self-ward: makes the caster invulnerable for a number of turns
     }
 
     public final String id;
