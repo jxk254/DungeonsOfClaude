@@ -21,9 +21,11 @@ levers, roughly in order of impact:
   daggers ~0.8, one-handers 1.0, thrown/2H-melee ~1.2, heavy 2H ~1.3, bows 1.45–1.5
   (higher = slower = the enemy gets more turns per swing).
 - **Class `spellSpeed`** — cast action cost (weak casters cast faster, e.g. 0.8).
-- **Racial `moveSpeed`** — movement/kiting cost (Elf fast, Dwarf slow, Halfling was
-  slowed to 1.10 to rein in its kiting). Effective player move = class × race.
-  **Does not affect melee attack tempo** (that's weapon speed) — only movement/kiting.
+- **Racial `moveSpeed`** — movement/kiting cost (Elf fast 0.95, Dwarf slow 1.05,
+  Halfling slowed to **1.20** to rein in its kiting dominance). Effective player move
+  = class × race. **Does not affect melee attack tempo** (that's weapon speed) — only
+  movement/kiting, so it hits kiting archers/casters hard but barely touches melee
+  skirmishers (e.g. Halfling Rogue, whose wins come from dagger tempo, is unmoved).
 - **Class HP** (`hpBase`/`hpPerLevel`) — survivability. Scales with CON, so HP
   buffs self-target the sturdy/brute races (the natural melee fit).
 - **Spells / kits** — a class's identity spells. New kinds added for holy/arcane
@@ -35,13 +37,32 @@ levers, roughly in order of impact:
 
 ## Current picture (see `balance-report.txt` for exact numbers)
 
-- Every **race** has a ~22–26% best combo; every **class** is viable on its best
-  race (~16% Cleric → ~26% Rogue/Bard).
-- Each class has an identity-appropriate home race: brutes (Orc/Dwarf) → Knight /
-  Barbarian / Warrior; Elf → casters (Sorcerer/Mage/Warlock/Necromancer); Halfling
-  → nimble skirmishers (Rogue/Monk/Ranger/Assassin); Human → flexible (Bard).
-- ~31 of 75 combos land in the 80–200 (8–20%) band; only clear mismatches fall
-  near zero.
+Numbers below are from the latest 1,000-runs-per-combo sim (regenerate with
+`mvn test`), after Halfling `moveSpeed` was raised to **1.20** to rein in its
+kiting dominance. The top end came in nicely — no runaway outlier.
+
+- **Spread.** Overall **mean ~113 wins/1000 (11%)**, **median ~106 (11%)**. Viable
+  builds range roughly **11–26%**; mismatches trail off toward zero.
+- **Every class is viable on its best race** — ceilings run from **Cleric ~148 (Elf,
+  15%)** up to **Rogue ~260 (Halfling, 26%)**. Class homes: Assassin ~221 (Elf),
+  Barbarian ~229 (Dwarf), Bard ~249 (Human), Druid ~152 (Elf), Knight ~235 (Dwarf),
+  Mage ~190 (Elf), Monk ~186 (Human/Halfling), Necromancer ~200 (Elf), Paladin ~207
+  (Dwarf), Ranger ~257 (Halfling), Sorcerer ~211 (Elf), Warlock ~207 (Elf), Warrior
+  ~257 (Dwarf).
+- **Every race has a strong best combo** (22–26%): Dwarf Warrior 257, Elf Assassin
+  221, Halfling Rogue 260, Human Bard 249, Orc Barbarian 222. No single dominant
+  outlier — the top four combos cluster at 249–260.
+- **Identity homes hold:** brutes (Dwarf/Orc) → Barbarian / Warrior / Knight /
+  Paladin (all ~196–257); Elf → casters (Mage/Sorcerer/Necromancer/Warlock cluster
+  190–211); Halfling → nimble skirmishers (Rogue 260, Ranger 257, Monk 186, Assassin
+  174); Human → flexible generalist (Bard 249, Monk 186).
+- **Halfling rebalance:** the `moveSpeed` bump dropped its kiting builds hard
+  (Ranger 337→257, Sorcerer ~289→152, Cleric ~205→106) while its melee-tempo Rogue
+  (260) barely moved — exactly the intended selectivity of the move-speed lever.
+- **Distribution:** ~14 of 75 combos exceed 200 (>20%), ~26 land in the 80–200
+  (8–20%) band, ~35 fall below 80 — those are the intended race/class mismatches.
+- **No zero-win combos.** The weakest are hard mismatches: Dwarf Ranger 2, Orc
+  Druid 4, Orc Warlock 5, Orc/Dwarf casters and Dwarf/Orc Ranger in the low teens.
 
 ## How faithful is the sim? (accuracy caveats)
 

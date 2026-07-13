@@ -3,5 +3,5 @@
   { "id": "elf",      "name": "Elf",      "str": -1, "dex":  2, "int":  3, "con": -1, "moveSpeed": 0.95, "description": "Graceful and keen of mind, but frail." },
   { "id": "dwarf",    "name": "Dwarf",    "str":  4, "dex": -2, "int":  0, "con":  4, "moveSpeed": 1.05, "description": "Stout and hardy, slow but tough as stone." },
   { "id": "orc",      "name": "Orc",      "str":  4, "dex": -1, "int": -2, "con":  3, "moveSpeed": 1.00, "description": "Brutally strong, but dim and clumsy." },
-  { "id": "halfling", "name": "Halfling", "str": -2, "dex":  3, "int":  1, "con":  0, "moveSpeed": 1.10, "description": "Small, nimble and lucky." }
+  { "id": "halfling", "name": "Halfling", "str": -2, "dex":  3, "int":  1, "con":  0, "moveSpeed": 1.20, "description": "Small, nimble and lucky." }
 ]

@@ -65,7 +65,7 @@ loot (gated by `minDepth`) and is learned by reading it (requires `minInt`).
 ## `races.json`
 `id`, `name`, `str`, `dex`, `int`, `con` (attribute modifiers added to the base
 of 10), `moveSpeed` (action-economy movement multiplier; optional, default 1.0;
-higher = slower, e.g. Dwarf 1.05, Elf/Halfling 0.95), `description`. The order
+higher = slower, e.g. Halfling 1.20, Dwarf 1.05, Elf 0.95), `description`. The order
 entries appear in the file is the order shown on the race-select screen. Add an
 object to define a brand-new playable race; it is discovered automatically at
 launch (no recompile). Effective player move cost = class `moveSpeed` × race
