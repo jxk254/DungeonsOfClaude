@@ -16,6 +16,7 @@ import com.roguelike.map.Level;
 import com.roguelike.map.TileType;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -52,6 +53,10 @@ public class GamePanel extends JPanel {
     private int classIndex = 0;
 
     private Game game;
+
+    /** Drives animated travel (autoexplore / go-to-stairs): one step per tick. */
+    private static final int TRAVEL_DELAY_MS = 40;
+    private Timer travelTimer;
 
     private final Font glyphFont;
     private final Font uiFont;
@@ -119,9 +124,32 @@ public class GamePanel extends JPanel {
             }
             return;
         }
+        // Any key interrupts an in-progress travel instead of acting.
+        if (travelTimer != null && travelTimer.isRunning()) {
+            stopTravel();
+            return;
+        }
         char ch = e.getKeyChar();
         if (e.getKeyCode() == KeyEvent.VK_TAB) ch = '\t';
         game.handleKey(e.getKeyCode(), ch);
+        if (game.isTraveling()) startTravel();
+    }
+
+    // ---- animated travel -------------------------------------------------
+    private void startTravel() {
+        if (travelTimer == null) {
+            travelTimer = new Timer(TRAVEL_DELAY_MS, ev -> {
+                if (game == null || !game.travelStep()) travelTimer.stop();
+                repaint();
+            });
+            travelTimer.setRepeats(true);
+        }
+        travelTimer.start();
+    }
+
+    private void stopTravel() {
+        if (travelTimer != null) travelTimer.stop();
+        if (game != null) game.cancelTravel();
     }
 
     // ---- rendering ------------------------------------------------------
@@ -258,9 +286,12 @@ public class GamePanel extends JPanel {
         textCol(g, rx, top + 4, String.format("STR %+d  DEX %+d  INT %+d  CON %+d",
                 cc.strBonus, cc.dexBonus, cc.intBonus, cc.conBonus), MessageLog.SYSTEM);
         textCol(g, rx, top + 6, "HP base " + cc.hpBase + " (+" + cc.hpPerLevel + "/lvl)", MessageLog.GOOD);
-        textCol(g, rx, top + 7, cc.isSpellcaster()
+        String mpLine = cc.isSpellcaster()
                 ? "MP base " + cc.mpBase + " (+" + cc.mpPerLevel + "/lvl)"
-                : "No spellcasting", MessageLog.MAGIC);
+                : cc.mpBase > 0
+                    ? "Minor MP " + cc.mpBase + " (+" + cc.mpPerLevel + "/lvl) - learn tomes"
+                    : "No spellcasting";
+        textCol(g, rx, top + 7, mpLine, MessageLog.MAGIC);
         textCol(g, rx, top + 9, "Weapon: " + cc.startingWeapon, TEXT);
         textCol(g, rx, top + 10, "Armour: " + cc.startingArmor, TEXT);
         if (!cc.startingSpells.isEmpty()) {
@@ -369,7 +400,7 @@ public class GamePanel extends JPanel {
         CharClass pcc = player.getCharClass();
         Weapon pw = player.getEquipment().getWeapon();
         String spd = String.format("Spd: mv %.2f  atk %.2f", player.moveSpeed(), pw != null ? pw.getSpeed() : 1.0);
-        if (pcc.isSpellcaster()) spd += String.format("  cast %.2f", pcc.spellSpeed);
+        if (player.getMaxMp() > 0) spd += String.format("  cast %.2f", pcc.spellSpeed);
         textCol(g, col, row++, spd, DIM);
         row++;
 
@@ -400,7 +431,7 @@ public class GamePanel extends JPanel {
         textCol(g, col, row++, "Move: arrows/hjk/6 yubn", DIM);
         textCol(g, col, row++, "g pick  d drop  i pack  c cast  z auto", DIM);
         textCol(g, col, row++, "f fire  l look  > descend", DIM);
-        textCol(g, col, row++, ". wait  ? commands  Esc cancel", DIM);
+        textCol(g, col, row++, "x wait  ? commands  Esc cancel", DIM);
     }
 
     private void drawBar(Graphics2D g, int col, int row, String label, int cur, int max, Color color) {
@@ -520,17 +551,17 @@ public class GamePanel extends JPanel {
                 {"~", "MOVEMENT"},
                 {"Arrows / h j k / 6", "Move (6 = east)"},
                 {"y  u  b  n", "Move diagonally"},
-                {".", "Wait a turn"},
+                {"x  .  Num5", "Wait one turn (1.0 action)"},
                 {"", ""},
                 {"~", "ACTIONS"},
                 {"g", "Pick up an item (asks which if several are piled here)"},
                 {"d", "Drop an item from your pack onto the floor"},
-                {"i", "Open inventory (letter to use/equip)"},
+                {"i", "Inventory: use/equip pack items, or unequip worn gear"},
                 {"c", "Open spellbook (letter to cast)"},
                 {"z", "Auto-explore (stops at any enemy or item)"},
                 {"f", "Fire equipped ranged weapon (bow, etc.)"},
-                {"l", "Look around — inspect any tile"},
-                {">", "Descend the stairs (when on >)"},
+                {"l", "Look around - inspect any tile"},
+                {">", "Descend (on >), else travel to the found stairs"},
                 {"", ""},
                 {"~", "TARGETING & MENUS"},
                 {"f  or  Enter", "Confirm a spell/scroll target"},
@@ -561,8 +592,52 @@ public class GamePanel extends JPanel {
     }
 
     private void drawInventory(Graphics2D g, Player player) {
-        drawItemMenu(g, "INVENTORY  (letter to use/equip, d to drop, Esc to close)",
-                player.getInventory().items(), "(empty)");
+        List<Item> pack = player.getInventory().items();
+        List<Game.EquippedEntry> equipped = game.equippedEntries();
+        int cx = 2, cy = 1, wCols = 94;   // full-width so the sidebar is cleanly covered
+        int nameCol = cx + 3;
+        int statCol = cx + 36;   // stats align in a second column
+        int contentRows = 1 + Math.max(1, pack.size()) + 2 + Math.max(1, equipped.size());
+        int hRows = Math.min(contentRows + 3, ROWS - 4);
+        panelBox(g, cx, cy, wCols, hRows, "INVENTORY  (letter: use/equip or unequip, Esc to close)");
+
+        int row = cy + 2;
+        textCol(g, cx + 2, row++, "PACK", MessageLog.SYSTEM);
+        if (pack.isEmpty()) {
+            textCol(g, nameCol, row++, "(empty)", DIM);
+        } else {
+            for (int i = 0; i < pack.size(); i++) {
+                Item it = pack.get(i);
+                textCol(g, nameCol, row, (char) ('a' + i) + ") " + it.getName(), it.getColor());
+                textCol(g, statCol, row++, game.itemStats(it), DIM);
+            }
+        }
+        row++;
+        textCol(g, cx + 2, row++, "EQUIPPED  (select to unequip)", MessageLog.SYSTEM);
+        if (equipped.isEmpty()) {
+            textCol(g, nameCol, row++, "(nothing equipped)", DIM);
+        } else {
+            for (int i = 0; i < equipped.size(); i++) {
+                Game.EquippedEntry en = equipped.get(i);
+                char letter = (char) ('a' + pack.size() + i);
+                textCol(g, nameCol, row,
+                        letter + ") " + padRight(en.slot() + ":", 8) + en.item().getName(),
+                        en.item().getColor());
+                textCol(g, statCol, row++, game.itemStats(en.item()), DIM);
+            }
+        }
+    }
+
+    private static String itemKind(Item it) {
+        return it instanceof Weapon ? "[weapon]"
+                : it instanceof Armor ? "[armour]"
+                : it instanceof Trinket ? "[jewel]"
+                : it instanceof Tome ? "[tome]"
+                : "[use]";
+    }
+
+    private static String padRight(String s, int n) {
+        return s.length() >= n ? s : s + " ".repeat(n - s.length());
     }
 
     private void drawDropMenu(Graphics2D g, Player player) {
@@ -583,12 +658,7 @@ public class GamePanel extends JPanel {
         int row = cy + 2;
         for (int i = 0; i < items.size(); i++) {
             Item it = items.get(i);
-            String kind = it instanceof Weapon ? "[weapon]"
-                    : it instanceof Armor ? "[armour]"
-                    : it instanceof Trinket ? "[jewel]"
-                    : it instanceof Tome ? "[tome]"
-                    : "[use]";
-            textCol(g, cx + 2, row++, (char) ('a' + i) + ") " + it.getName() + "  " + kind, it.getColor());
+            textCol(g, cx + 2, row++, (char) ('a' + i) + ") " + it.getName() + "  " + itemKind(it), it.getColor());
         }
         if (items.isEmpty()) textCol(g, cx + 2, row, emptyMsg, DIM);
     }

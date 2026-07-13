@@ -52,9 +52,11 @@ public class Player extends Entity {
         // Derived pools.
         this.maxHp = charClass.hpBase + statMod(stats.constitution) + 4;
         this.hp = maxHp;
+        // Dedicated casters scale their pool with INT; everyone else gets the small
+        // flat pool their class defines, enough to dabble in a learned spell or two.
         this.maxMp = charClass.isSpellcaster()
                 ? charClass.mpBase + statMod(stats.intelligence)
-                : 0;
+                : charClass.mpBase;
         this.mp = maxMp;
 
         // Starting gear.
@@ -212,6 +214,10 @@ public class Player extends Entity {
             int mpGain = charClass.mpPerLevel + Math.max(0, statMod(stats.intelligence));
             maxMp += mpGain;
             mp += mpGain;
+        } else if (charClass.mpPerLevel > 0) {
+            // Non-casters gain only their small flat step (no INT scaling).
+            maxMp += charClass.mpPerLevel;
+            mp += charClass.mpPerLevel;
         }
         // Every other level, a small attribute bump in the class's key stat.
         if (level % 2 == 0) {

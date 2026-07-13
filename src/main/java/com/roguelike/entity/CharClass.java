@@ -37,6 +37,8 @@ public final class CharClass {
     public final String startingWeapon;
     public final String startingArmor;
     public final List<String> startingSpells;
+    /** True for a dedicated spellcaster (INT-scaled mana, starting mana potion, `*` marker). */
+    public final boolean isCaster;
     /** Attribute raised every other level. */
     public final LevelStat levelUpStat;
     /** If true, this class favours a ranged weapon (kiting) even without spells. */
@@ -49,7 +51,7 @@ public final class CharClass {
 
     private CharClass(String id, String displayName, int strBonus, int dexBonus, int intBonus, int conBonus,
                       int hpBase, int hpPerLevel, int mpBase, int mpPerLevel,
-                      String startingWeapon, String startingArmor, List<String> startingSpells,
+                      String startingWeapon, String startingArmor, List<String> startingSpells, boolean isCaster,
                       LevelStat levelUpStat, boolean prefersRanged, double moveSpeed, double spellSpeed,
                       String description) {
         this.id = id;
@@ -65,6 +67,7 @@ public final class CharClass {
         this.startingWeapon = startingWeapon;
         this.startingArmor = startingArmor;
         this.startingSpells = startingSpells;
+        this.isCaster = isCaster;
         this.levelUpStat = levelUpStat;
         this.prefersRanged = prefersRanged;
         this.moveSpeed = moveSpeed;
@@ -79,6 +82,11 @@ public final class CharClass {
                     ? LevelStat.valueOf(GameData.str(o, "levelUpStat"))
                     : LevelStat.STR;
             boolean prefersRanged = o.containsKey("prefersRanged") && GameData.boolVal(o, "prefersRanged");
+            List<String> spells = GameData.strList(o, "spells");
+            // Explicit flag; fall back to "starts with spells" for overrides that omit it.
+            boolean isCaster = o.containsKey("isCaster")
+                    ? GameData.boolVal(o, "isCaster")
+                    : !spells.isEmpty();
             CharClass cc = new CharClass(
                     id, GameData.str(o, "name"),
                     GameData.intVal(o, "str"), GameData.intVal(o, "dex"),
@@ -86,7 +94,7 @@ public final class CharClass {
                     GameData.intVal(o, "hpBase"), GameData.intVal(o, "hpPerLevel"),
                     GameData.intVal(o, "mpBase"), GameData.intVal(o, "mpPerLevel"),
                     GameData.str(o, "weapon"), GameData.str(o, "armor"),
-                    GameData.strList(o, "spells"),
+                    spells, isCaster,
                     levelUp, prefersRanged,
                     GameData.doubleOr(o, "moveSpeed", 1.0), GameData.doubleOr(o, "spellSpeed", 1.0),
                     GameData.str(o, "description"));
@@ -113,7 +121,13 @@ public final class CharClass {
         return ORDER.size();
     }
 
+    /**
+     * A <em>dedicated</em> caster (the JSON {@code isCaster} flag). This is an
+     * identity flag (drives the selection-screen marker, INT-scaled mana, the
+     * starting mana potion), <em>not</em> "can cast at all": any class with a
+     * mana pool can cast a spell it has learned from a tome.
+     */
     public boolean isSpellcaster() {
-        return mpBase > 0;
+        return isCaster;
     }
 }

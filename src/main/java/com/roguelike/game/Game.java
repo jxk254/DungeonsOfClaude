@@ -56,6 +56,14 @@ public class Game {
     private boolean pendingRanged;
     private int cursorX, cursorY;
 
+    // ---- travel (autoexplore / go-to-stairs) ---------------------------
+    /** Multi-step travel the UI animates one step per timer tick. */
+    private enum TravelKind { NONE, EXPLORE, STAIRS }
+    private TravelKind travelKind = TravelKind.NONE;
+    /** Items visible when travel began — ignored so we don't stop on them. */
+    private java.util.Set<Long> travelKnownItems;
+    private int travelStairsX, travelStairsY;
+
     public Game(Player player) {
         this.player = player;
         enterLevel(1, true);
@@ -89,13 +97,47 @@ public class Game {
         level.computeFov(player.getX(), player.getY(), FOV_RADIUS);
     }
 
+    /**
+     * Press {@code >}: descend if standing on the down stairs; otherwise, if the
+     * stairs have already been discovered, travel toward them (one step per tick,
+     * stopping on any threat) rather than teleporting there.
+     */
     private void descend() {
-        if (!(level.tileAt(player.getX(), player.getY()) == TileType.STAIRS_DOWN)) {
-            log.add("There are no down stairs here.", MessageLog.DEFAULT);
+        if (level.tileAt(player.getX(), player.getY()) == TileType.STAIRS_DOWN) {
+            enterLevel(depth + 1, false);
+            log.add("You descend to level " + depth + " - " + level.theme.name + ".", MessageLog.SYSTEM);
             return;
         }
-        enterLevel(depth + 1, false);
-        log.add("You descend to level " + depth + " — " + level.theme.name + ".", MessageLog.SYSTEM);
+        Point stairs = level.getStairsDown();
+        if (stairs == null) {
+            log.add("There are no stairs leading down from here.", MessageLog.DEFAULT);
+            return;
+        }
+        if (!level.isExplored(stairs.x(), stairs.y())) {
+            log.add("You haven't found the stairs down yet.", MessageLog.DEFAULT);
+            return;
+        }
+        if (player.isConfused()) {
+            log.add("You are too disoriented to travel carefully.", MessageLog.WARN);
+            return;
+        }
+        Monster inSight = nearestVisibleMonster();
+        if (inSight != null) {
+            log.add("Not while the " + inSight.getName() + " is in sight.", MessageLog.WARN);
+            return;
+        }
+        travelStairsX = stairs.x();
+        travelStairsY = stairs.y();
+        if (stepToward(this::isStairsGoal) == null) {
+            log.add("You can't find a clear route to the stairs from here.", MessageLog.DEFAULT);
+            return;
+        }
+        travelKind = TravelKind.STAIRS;
+        log.add("You head for the stairs.", MessageLog.SYSTEM);
+    }
+
+    private boolean isStairsGoal(int x, int y) {
+        return x == travelStairsX && y == travelStairsY;
     }
 
     // ---- top-level input dispatch --------------------------------------
@@ -119,13 +161,14 @@ public class Game {
         int[] d = directionFor(code, lc);
         if (d != null) {
             if (d[0] == 0 && d[1] == 0) {
-                endPlayerTurn();          // wait
+                waitTurn();
             } else {
                 movePlayer(d[0], d[1]);
             }
             return;
         }
         switch (lc) {
+            case 'x' -> waitTurn();
             case 'g' -> pickup();
             case 'd' -> startDrop();
             case '>' -> descend();
@@ -291,6 +334,57 @@ public class Game {
         return "An object of uncertain purpose.";
     }
 
+    /** A compact one-line stat summary for the inventory screen. */
+    public String itemStats(Item item) {
+        if (item instanceof Weapon w) {
+            StringBuilder sb = new StringBuilder(w.damageString());
+            if (w.isRanged()) sb.append(", rng ").append(w.range());
+            if (w.isTwoHanded()) sb.append(", 2H");
+            sb.append(String.format(", spd %.2f", w.getSpeed()));
+            return sb.toString();
+        }
+        if (item instanceof Armor a) {
+            String slot = switch (a.getSlot()) {
+                case SHIELD -> "shield";
+                case HELMET -> "head";
+                case GLOVES -> "hands";
+                case BOOTS -> "feet";
+                case CLOAK -> "cloak";
+                default -> "body";
+            };
+            return "+" + a.getDefense() + " def, " + slot;
+        }
+        if (item instanceof Trinket t) {
+            return t.bonusString();
+        }
+        if (item instanceof Tome tm) {
+            Spell sp = SpellBook.get(tm.getSpellId());
+            return "teaches " + sp.name + " (INT " + sp.minInt + ", " + sp.mpCost + " MP)";
+        }
+        if (item instanceof Consumable c) {
+            int m = c.getMagnitude();
+            return switch (c.getEffect()) {
+                case HEAL -> "heal " + m + " HP";
+                case FULL_HEAL -> "full heal";
+                case RESTORE_MANA -> "restore " + m + " MP";
+                case CURE_POISON -> "cure poison";
+                case TELEPORT -> "teleport";
+                case STRENGTH -> "+" + m + " STR";
+                case DEXTERITY -> "+" + m + " DEX";
+                case INTELLECT -> "+" + m + " INT";
+                case MAX_HP -> "+" + m + " max HP";
+                case MAX_MP -> "+" + m + " max MP";
+                case EXPERIENCE -> "+" + m + " XP";
+                case MAGIC_MAP -> "reveal map";
+                case LIGHTNING_SCROLL -> "lightning bolt";
+                case FIREBALL_SCROLL -> "fireball (area)";
+                case FEAR -> "fear nearby foes";
+                case TORMENT -> "torment nearby foes";
+            };
+        }
+        return "";
+    }
+
     private String[] describeTerrain(int x, int y) {
         TileType t = level.tileAt(x, y);
         var theme = level.theme;
@@ -304,6 +398,11 @@ public class Game {
             case STAIRS_UP -> new String[]{"Stairs up", "A staircase back the way you came."};
             default -> new String[]{"Ground", "Unremarkable ground."};
         };
+    }
+
+    /** Wait in place for exactly one full action (1.0 time); monsters still act. */
+    private void waitTurn() {
+        endPlayerTurn(1.0);
     }
 
     // ---- movement & melee ----------------------------------------------
@@ -363,40 +462,75 @@ public class Game {
             log.add("Not while the " + inSight.getName() + " is in sight.", MessageLog.WARN);
             return;
         }
-        // Items already visible are ignored, so pressing z again walks past them.
-        java.util.Set<Long> knownItems = visibleItemKeys();
-
-        int maxSteps = level.width * level.height * 2;
-        boolean movedAny = false;
-        String stop = null;
-        for (int i = 0; i < maxSteps; i++) {
-            int[] dir = stepTowardUnexplored();
-            if (dir == null) {
-                stop = movedAny ? "You have explored everything you can reach here."
-                                : "There is nothing left to explore here.";
-                break;
-            }
-            int px = player.getX(), py = player.getY();
-            movePlayer(dir[0], dir[1]);
-            if (mode == Mode.DEAD || mode == Mode.VICTORY) return;
-            if (player.getX() == px && player.getY() == py) { // blocked unexpectedly
-                stop = "Your way is blocked.";
-                break;
-            }
-            movedAny = true;
-
-            Monster spotted = nearestVisibleMonster();
-            if (spotted != null) {
-                stop = "You spot the " + spotted.getName() + " and stop.";
-                break;
-            }
-            Item item = firstNewVisibleItem(knownItems);
-            if (item != null) {
-                stop = "You spot " + item.getName() + " nearby and stop.";
-                break;
-            }
+        if (stepToward(this::isFrontier) == null) {
+            log.add("There is nothing left to explore here.", MessageLog.SYSTEM);
+            return;
         }
-        log.add(stop == null ? "Autoexplore stops." : stop, MessageLog.SYSTEM);
+        // Items already visible are ignored, so pressing z again walks past them.
+        travelKnownItems = visibleItemKeys();
+        travelKind = TravelKind.EXPLORE;
+    }
+
+    // ---- travel stepping (driven by the UI timer, one step per tick) ----
+    public boolean isTraveling() { return travelKind != TravelKind.NONE; }
+
+    /** Interrupt an in-progress travel (e.g. the player pressed a key). */
+    public void cancelTravel() {
+        if (travelKind != TravelKind.NONE) {
+            travelKind = TravelKind.NONE;
+            log.add("You stop.", MessageLog.DEFAULT);
+        }
+    }
+
+    /**
+     * Advance one tile along the current travel. Returns true if travel should
+     * continue, false when it has ended (reason logged). Halts the instant an
+     * enemy comes into view (and, while exploring, a newly-seen item), on arrival,
+     * or when the way is blocked.
+     */
+    public boolean travelStep() {
+        if (travelKind == TravelKind.NONE) return false;
+        if (mode != Mode.NORMAL) { travelKind = TravelKind.NONE; return false; }
+
+        int[] dir = (travelKind == TravelKind.EXPLORE)
+                ? stepToward(this::isFrontier)
+                : stepToward(this::isStairsGoal);
+        if (dir == null) {
+            log.add(travelKind == TravelKind.STAIRS
+                    ? "You arrive at the stairs. Press > to descend."
+                    : "You have explored everything you can reach here.", MessageLog.SYSTEM);
+            travelKind = TravelKind.NONE;
+            return false;
+        }
+
+        int px = player.getX(), py = player.getY();
+        movePlayer(dir[0], dir[1]);
+        if (mode == Mode.DEAD || mode == Mode.VICTORY) { travelKind = TravelKind.NONE; return false; }
+        if (player.getX() == px && player.getY() == py) { // blocked unexpectedly
+            log.add("Your way is blocked.", MessageLog.DEFAULT);
+            travelKind = TravelKind.NONE;
+            return false;
+        }
+
+        Monster spotted = nearestVisibleMonster();
+        if (spotted != null) {
+            log.add("You spot the " + spotted.getName() + " and stop.", MessageLog.WARN);
+            travelKind = TravelKind.NONE;
+            return false;
+        }
+        if (travelKind == TravelKind.EXPLORE) {
+            Item item = firstNewVisibleItem(travelKnownItems);
+            if (item != null) {
+                log.add("You spot " + item.getName() + " nearby and stop.", MessageLog.SYSTEM);
+                travelKind = TravelKind.NONE;
+                return false;
+            }
+        } else if (player.getX() == travelStairsX && player.getY() == travelStairsY) {
+            log.add("You arrive at the stairs. Press > to descend.", MessageLog.SYSTEM);
+            travelKind = TravelKind.NONE;
+            return false;
+        }
+        return true;
     }
 
     private long cellKey(int x, int y) {
@@ -424,12 +558,16 @@ public class Game {
         return null;
     }
 
+    /** A goal test for the travel BFS: does this tile end the search? */
+    @FunctionalInterface
+    private interface CellGoal { boolean isGoal(int x, int y); }
+
     /**
-     * BFS from the player over known-walkable, monster-free tiles for the
-     * nearest frontier. Returns the first step {dx,dy} of the shortest path to
-     * it, or null if none is reachable (level fully explored).
+     * BFS from the player over known-walkable, monster-free tiles for the nearest
+     * tile satisfying {@code goal}. Returns the first step {dx,dy} of the shortest
+     * path to it, or null if none is reachable.
      */
-    private int[] stepTowardUnexplored() {
+    private int[] stepToward(CellGoal goal) {
         int w = level.width, h = level.height;
         int sx = player.getX(), sy = player.getY();
         boolean[][] seen = new boolean[h][w];
@@ -438,11 +576,11 @@ public class Game {
         java.util.ArrayDeque<int[]> queue = new java.util.ArrayDeque<>();
         queue.add(new int[]{sx, sy});
         seen[sy][sx] = true;
-        int[] goal = null;
+        int[] goal0 = null;
         while (!queue.isEmpty()) {
             int[] c = queue.poll();
             int cx = c[0], cy = c[1];
-            if ((cx != sx || cy != sy) && isFrontier(cx, cy)) { goal = c; break; }
+            if ((cx != sx || cy != sy) && goal.isGoal(cx, cy)) { goal0 = c; break; }
             for (int[] d : DIRS8) {
                 int nx = cx + d[0], ny = cy + d[1];
                 if (!level.inBounds(nx, ny) || seen[ny][nx]) continue;
@@ -454,8 +592,8 @@ public class Game {
                 queue.add(new int[]{nx, ny});
             }
         }
-        if (goal == null) return null;
-        int gx = goal[0], gy = goal[1];
+        if (goal0 == null) return null;
+        int gx = goal0[0], gy = goal0[1];
         while (!(fromX[gy][gx] == sx && fromY[gy][gx] == sy)) {
             int px = fromX[gy][gx], py = fromY[gy][gx];
             gx = px;
@@ -548,17 +686,63 @@ public class Game {
     private void handleInventoryKey(int code, char lc) {
         if (code == KeyEvent.VK_ESCAPE || lc == 'i') { mode = Mode.NORMAL; return; }
         int index = lc - 'a';
-        Item item = player.getInventory().get(index);
-        if (item == null) return;
-        if (item instanceof Consumable c) {
-            mode = Mode.NORMAL;
-            useConsumable(c, index);
-        } else if (item instanceof Tome t) {
-            mode = Mode.NORMAL;
-            readTome(t, index);
-        } else if (item instanceof Weapon || item instanceof Armor || item instanceof Trinket) {
-            equip(item, index);
-            mode = Mode.NORMAL;
+        if (index < 0) return;
+        List<Item> pack = player.getInventory().items();
+        if (index < pack.size()) {
+            // Pack items (letters a..): use / read / equip.
+            Item item = pack.get(index);
+            if (item instanceof Consumable c) {
+                mode = Mode.NORMAL;
+                useConsumable(c, index);
+            } else if (item instanceof Tome t) {
+                mode = Mode.NORMAL;
+                readTome(t, index);
+            } else if (item instanceof Weapon || item instanceof Armor || item instanceof Trinket) {
+                equip(item, index);
+                mode = Mode.NORMAL;
+            }
+        } else {
+            // Letters past the pack address equipped slots: unequip.
+            List<EquippedEntry> equipped = equippedEntries();
+            int ei = index - pack.size();
+            if (ei >= 0 && ei < equipped.size()) {
+                unequipItem(equipped.get(ei).item());
+                mode = Mode.NORMAL;
+            }
+        }
+    }
+
+    /** An equipped item and the label of the slot it occupies. */
+    public record EquippedEntry(String slot, Item item) {}
+
+    /** Equipped items in a fixed display order (nulls skipped). */
+    public List<EquippedEntry> equippedEntries() {
+        var eq = player.getEquipment();
+        List<EquippedEntry> out = new java.util.ArrayList<>();
+        if (eq.getWeapon() != null) out.add(new EquippedEntry("Weapon", eq.getWeapon()));
+        if (eq.getBody() != null)   out.add(new EquippedEntry("Body",   eq.getBody()));
+        if (eq.getShield() != null) out.add(new EquippedEntry("Shield", eq.getShield()));
+        if (eq.getHelmet() != null) out.add(new EquippedEntry("Head",   eq.getHelmet()));
+        if (eq.getGloves() != null) out.add(new EquippedEntry("Hands",  eq.getGloves()));
+        if (eq.getBoots() != null)  out.add(new EquippedEntry("Feet",   eq.getBoots()));
+        if (eq.getCloak() != null)  out.add(new EquippedEntry("Cloak",  eq.getCloak()));
+        if (eq.getAmulet() != null) out.add(new EquippedEntry("Amulet", eq.getAmulet()));
+        if (eq.getRing1() != null)  out.add(new EquippedEntry("Ring",   eq.getRing1()));
+        if (eq.getRing2() != null)  out.add(new EquippedEntry("Ring",   eq.getRing2()));
+        return out;
+    }
+
+    /** Take an equipped item off and stow it in the pack (costs a turn). */
+    private void unequipItem(Item item) {
+        if (player.getInventory().isFull()) {
+            log.add("Your pack is too full to unequip that.", MessageLog.WARN);
+            return;
+        }
+        if (player.getEquipment().unequip(item)) {
+            player.getInventory().add(item);
+            player.refreshEquipmentBonuses();
+            log.add("You remove the " + item.getName() + " and stow it.", MessageLog.DEFAULT);
+            endPlayerTurn();
         }
     }
 
@@ -594,6 +778,16 @@ public class Game {
             log.add("You put on the " + t.getName() + " (" + t.bonusString() + ").", MessageLog.GOOD);
         } else {
             Armor a = (Armor) item;
+            // A shield needs a free hand: taking one up lowers a two-handed weapon.
+            if (a.getSlot() == Armor.Slot.SHIELD) {
+                Weapon w = player.getEquipment().getWeapon();
+                if (w != null && w.isTwoHanded()) {
+                    player.getEquipment().unequip(w);
+                    giveOrDrop(w);
+                    log.add("You need a hand free for the shield and lower the " + w.getName() + ".",
+                            MessageLog.DEFAULT);
+                }
+            }
             displaced = player.getEquipment().equip(a);
             log.add("You don the " + a.getName() + " (+" + a.getDefense() + " def).", MessageLog.GOOD);
         }
@@ -1115,6 +1309,9 @@ public class Game {
             case KeyEvent.VK_DOWN: return new int[]{0, 1};
             case KeyEvent.VK_LEFT: return new int[]{-1, 0};
             case KeyEvent.VK_RIGHT: return new int[]{1, 0};
+            case KeyEvent.VK_NUMPAD5: // numpad 5 = wait (NumLock on)
+            case KeyEvent.VK_CLEAR:   // numpad 5 = wait (NumLock off)
+                return new int[]{0, 0};
             default: break;
         }
         return switch (lc) {

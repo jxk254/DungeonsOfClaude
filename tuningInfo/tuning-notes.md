@@ -38,31 +38,31 @@ levers, roughly in order of impact:
 ## Current picture (see `balance-report.txt` for exact numbers)
 
 Numbers below are from the latest 1,000-runs-per-combo sim (regenerate with
-`mvn test`), after Halfling `moveSpeed` was raised to **1.20** to rein in its
-kiting dominance. The top end came in nicely — no runaway outlier.
+`mvn test`), reflecting Halfling `moveSpeed` 1.20, the ~10% healing/curing-potion
+thinning, and universal spellcasting. The potion thinning cooled the whole field
+by ~10–15 wins (fewer emergency quaffs), most visibly on the potion-reliant brute
+melee builds; the top end still lands around ~25% with no runaway outlier.
 
-- **Spread.** Overall **mean ~113 wins/1000 (11%)**, **median ~106 (11%)**. Viable
-  builds range roughly **11–26%**; mismatches trail off toward zero.
-- **Every class is viable on its best race** — ceilings run from **Cleric ~148 (Elf,
-  15%)** up to **Rogue ~260 (Halfling, 26%)**. Class homes: Assassin ~221 (Elf),
-  Barbarian ~229 (Dwarf), Bard ~249 (Human), Druid ~152 (Elf), Knight ~235 (Dwarf),
-  Mage ~190 (Elf), Monk ~186 (Human/Halfling), Necromancer ~200 (Elf), Paladin ~207
-  (Dwarf), Ranger ~257 (Halfling), Sorcerer ~211 (Elf), Warlock ~207 (Elf), Warrior
-  ~257 (Dwarf).
-- **Every race has a strong best combo** (22–26%): Dwarf Warrior 257, Elf Assassin
-  221, Halfling Rogue 260, Human Bard 249, Orc Barbarian 222. No single dominant
-  outlier — the top four combos cluster at 249–260.
-- **Identity homes hold:** brutes (Dwarf/Orc) → Barbarian / Warrior / Knight /
-  Paladin (all ~196–257); Elf → casters (Mage/Sorcerer/Necromancer/Warlock cluster
-  190–211); Halfling → nimble skirmishers (Rogue 260, Ranger 257, Monk 186, Assassin
-  174); Human → flexible generalist (Bard 249, Monk 186).
-- **Halfling rebalance:** the `moveSpeed` bump dropped its kiting builds hard
-  (Ranger 337→257, Sorcerer ~289→152, Cleric ~205→106) while its melee-tempo Rogue
-  (260) barely moved — exactly the intended selectivity of the move-speed lever.
-- **Distribution:** ~14 of 75 combos exceed 200 (>20%), ~26 land in the 80–200
-  (8–20%) band, ~35 fall below 80 — those are the intended race/class mismatches.
-- **No zero-win combos.** The weakest are hard mismatches: Dwarf Ranger 2, Orc
-  Druid 4, Orc Warlock 5, Orc/Dwarf casters and Dwarf/Orc Ranger in the low teens.
+- **Spread.** Overall **mean ~98 wins/1000 (10%)**, **median ~88 (9%)**. Viable
+  builds range roughly **10–25%**; mismatches trail off toward zero.
+- **Every class is viable on its best race** — ceilings run from **Druid ~138 (Elf,
+  14%)** up to **Rogue ~254 (Halfling, 25%)**. Class homes: Assassin ~188 (Elf/Dwarf),
+  Barbarian ~188 (Dwarf), Bard ~252 (Human), Cleric ~147 (Elf), Knight ~196 (Dwarf),
+  Mage ~167 (Elf), Monk ~182 (Halfling), Necromancer ~167 (Elf), Paladin ~202
+  (Dwarf), Ranger ~200 (Halfling), Sorcerer ~181 (Elf), Warlock ~162 (Elf), Warrior
+  ~205 (Dwarf).
+- **Every race has a strong best combo** (~18–25%): Dwarf Warrior 205, Elf Bard 228,
+  Halfling Rogue 254, Human Bard 252, Orc Barbarian 185. The top four cluster at
+  205–254; no single dominant outlier.
+- **Identity homes hold:** brutes (Dwarf/Orc) → Warrior / Paladin / Knight /
+  Barbarian (~171–205); Elf → casters (Mage/Sorcerer/Necromancer/Warlock 162–181);
+  Halfling → nimble skirmishers (Rogue 254, Ranger 200, Monk 182, Assassin 160);
+  Human → flexible generalist (Bard 252, Monk 160).
+- **Distribution:** ~5 of 75 combos exceed 200 (>20%), ~34 land in the 80–200
+  (8–20%) band, ~36 fall below 80 — those are the intended race/class mismatches.
+- **One zero-win combo:** Dwarf Ranger (0) — the worst possible fit (Dwarf DEX −2
+  guts the bow archer). The next-weakest are the same kind of hard mismatch (Orc
+  Druid 2, Orc Warlock 3, Orc Sorcerer 4, Orc Ranger 6). Left as-is by design.
 
 ## How faithful is the sim? (accuracy caveats)
 
@@ -72,14 +72,31 @@ win-rate predictor.** What's exact vs. simplified:
 **Faithful (shares real engine code):** combat (`Combat.attack` — hit/crit/damage/
 on-hit traits/Divine Aura/Shield), the action economy (speed clocks), XP/leveling,
 25%-rest-between-floors, stat→derived math, spell-power (`+max(0, INT mod)`).
+The sim builds its loadout and mana from the **real generator/`Player`/`Equipment`**,
+so several recent rules are reflected automatically:
+- **Potion thinning** (~10% fewer healing/curing potions) flows through because the
+  sim counts the potions the real `DungeonGenerator` places on each floor.
+- **2H-weapon / shield exclusion** — the sim's `equipBestWeapon` drops the shield
+  when the chosen weapon is two-handed (and `totalDefense` guards), so it never
+  counts both, matching the game's "one unequips the other" rule.
+- **Universal casting** — any class casts the utility spells it has learned and can
+  afford: emergency **heal**, melee **buff** (Divine Aura), and defensive **ward**
+  (Shield). Non-casters now have a small mana pool, so a martial who learns a heal
+  tome will self-heal in the sim just as in play.
 
 **Simplified (deliberate) — watch these when reading results:**
+- **Non-casters stay weapon-first for *damage*.** Only dedicated casters
+  (`isCaster`) kite-and-blast with damage spells; a martial's weapon out-DPSes a
+  spell dabbled from its tiny pool, so the sim doesn't have non-casters cast for
+  raw damage (they still use heal/buff/ward). This matches rational play and the
+  earlier Ranger lesson (the bow beats a weak spell).
 - **Kiting** is modelled as free shots while one melee monster closes (≈`4–8 /
   moveSpeed`, +12% chance it lands a hit), engaging monsters one at a time. This
   assumes clean 1v1 approaches and so **slightly favours ranged/kiting builds** over
   what packs/corridors allow in real play.
 - **Potions** are a *free* emergency quaff at a flat 30 HP (real game: they cost a
-  turn and heal the potion's own magnitude, 15/25/40). This **slightly favours
+  turn and heal the potion's own magnitude, 15/25/40) — but the *count* is now the
+  real (thinned) number found on the floor. This **slightly favours
   melee/potion-reliant builds** — partially cancelling the kiting bias.
 - **Unmodelled consumables:** the sim only uses heal/mana potions; it ignores
   stat/XP-boost potions and offensive scrolls (fireball/lightning/fear/torment).

@@ -35,8 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Each simulated run: the character fully clears every floor (fighting all
  * monsters and picking up loot), equips the best weapon/armour/jewellery it
- * finds, learns spell tomes it qualifies for, quaffs healing/mana potions when
- * low, and descends until it dies or defeats the final boss on floor 10.
+ * finds, learns spell tomes it qualifies for, and casts learned heal/buff/ward
+ * spells regardless of class (any class can now cast — non-casters have a small
+ * mana pool), quaffs healing/mana potions when low, and descends until it dies
+ * or defeats the final boss on floor 10.
  *
  * <p>Combat is resolved by the <em>real</em> engine ({@link Combat#attack}) rather
  * than a copy, and engagements are driven by the game's <b>action economy</b>: each
@@ -148,6 +150,9 @@ class DungeonSimulationTest {
      * true if the monster was slain and the player still lives.
      */
     private boolean engage(Player p, Monster m, SimState st, List<Monster> foes, ComboResult r, int depth) {
+        // "caster" = a DEDICATED caster (kite-and-blast playstyle). Utility casting
+        // (heal / melee buff / defensive ward) is open to any class that has learned
+        // the spell and has the mana — non-casters dabble but stay weapon-first.
         boolean caster = p.getCharClass().isSpellcaster();
         double pClock = 0, mClock = 0;
 
@@ -204,9 +209,10 @@ class DungeonSimulationTest {
                                 ComboResult r, int depth, boolean ranged) {
         boolean caster = p.getCharClass().isSpellcaster();
 
-        // Emergency self-heal (a healer's signature) spends the whole turn, trading
-        // offence for sustain. Potions are handled separately as a free quaff, so a
-        // heal-less class is unaffected and only true casters pay the tempo cost.
+        // Emergency self-heal spends the whole turn, trading offence for sustain.
+        // Open to ANY class that has learned a heal spell and has the mana (non-casters
+        // now carry a small pool); potions are a separate free quaff used only when no
+        // heal can be cast, so the two never double-dip.
         if (p.getHp() < p.getMaxHp() * 0.4) {
             Spell h = bestAffordableHeal(p);
             if (h != null) {
@@ -226,8 +232,9 @@ class DungeonSimulationTest {
             }
         }
 
-        // Toe-to-toe, a caster with a ward (e.g. Shield) keeps invulnerability up.
-        if (!ranged && caster && !p.isInvulnerable()) {
+        // Toe-to-toe, keep a defensive ward (e.g. Shield) up if one has been learned
+        // and can be afforded — any class, not just dedicated casters.
+        if (!ranged && !p.isInvulnerable()) {
             Spell d = affordableDefense(p);
             if (d != null) {
                 p.spendMana(d.mpCost);
@@ -236,7 +243,9 @@ class DungeonSimulationTest {
             }
         }
 
-        // Ranged-style caster: blast with the best damage spell if able (top up mana first).
+        // Dedicated ranged-style caster: blast with the best damage spell (top up mana
+        // first). Non-casters stay weapon-first on purpose — a martial's weapon out-DPSes
+        // a spell dabbled from a tiny mana pool, so they never cast for raw damage.
         if (caster && prefersRangedStyle(p) && hasAnyDamageSpell(p)) {
             if (!hasAffordableDamageSpell(p) && st.manaPotions > 0) { p.restoreMana(25); st.manaPotions--; }
             if (castDamageSpell(p, m, foes, r, depth)) return p.spellSpeed();

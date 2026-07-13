@@ -2,6 +2,7 @@ package com.roguelike.map;
 
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.MonsterType;
+import com.roguelike.item.Consumable;
 import com.roguelike.item.ItemRegistry;
 import com.roguelike.util.Point;
 import com.roguelike.util.RNG;
@@ -204,7 +205,11 @@ public final class DungeonGenerator {
         List<String> consumablePool = ItemRegistry.consumableIds(depth);
         int consumables = 3 + depth / 2;
         for (int i = 0; i < consumables; i++) {
-            placeFromPool(level, reachable, entrance, consumablePool);
+            if (consumablePool.isEmpty()) break;
+            String id = RNG.pick(consumablePool);
+            // Healing and curing potions are over-abundant; thin them ~10%.
+            if (isHealingOrCuringPotion(id) && RNG.chance(0.10)) continue;
+            placeOne(level, reachable, entrance, id);
         }
         // One or two pieces of equipment, better on average as you descend.
         int gear = RNG.between(1, 2);
@@ -220,6 +225,17 @@ public final class DungeonGenerator {
         if (RNG.oneIn(3)) {
             placeFromPool(level, reachable, entrance, ItemRegistry.tomeIds(depth));
         }
+    }
+
+    /** Potions of healing (incl. full heal) and antidotes — the abundant staples. */
+    private static boolean isHealingOrCuringPotion(String id) {
+        if (ItemRegistry.get(id) instanceof Consumable c) {
+            return switch (c.getEffect()) {
+                case HEAL, FULL_HEAL, CURE_POISON -> true;
+                default -> false;
+            };
+        }
+        return false;
     }
 
     private static void placeFromPool(Level level, List<Point> reachable, Point entrance, List<String> pool) {

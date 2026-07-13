@@ -62,6 +62,22 @@ public class Equipment {
         return old;
     }
 
+    /** Remove a specific equipped item from whatever slot holds it. */
+    public boolean unequip(Item item) {
+        if (item == null) return false;
+        if (item == weapon) { weapon = null; return true; }
+        if (item == body)   { body = null;   return true; }
+        if (item == shield) { shield = null; return true; }
+        if (item == helmet) { helmet = null; return true; }
+        if (item == gloves) { gloves = null; return true; }
+        if (item == boots)  { boots = null;  return true; }
+        if (item == cloak)  { cloak = null;  return true; }
+        if (item == amulet) { amulet = null; return true; }
+        if (item == ring1)  { ring1 = null;  return true; }
+        if (item == ring2)  { ring2 = null;  return true; }
+        return false;
+    }
+
     /** Total defence from all armour slots, shields and trinkets. */
     public int totalDefense() {
         int d = 0;

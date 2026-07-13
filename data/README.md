@@ -73,9 +73,13 @@ launch (no recompile). Effective player move cost = class `moveSpeed` × race
 
 ## `classes.json`
 `id`, `name`, `str`, `dex`, `int`, `con` (attribute bonuses), `hpBase`,
-`hpPerLevel`, `mpBase`, `mpPerLevel` (`mpBase` > 0 makes the class a
-spellcaster), `weapon` and `armor` (starting-gear ids), `spells` (array of
-starting spell ids, may be empty), `levelUpStat` (`STR DEX INT CON` — the
+`hpPerLevel`, `mpBase`, `mpPerLevel` (mana pool — **every** class has one so it
+can cast a spell it learns; a **dedicated** caster is flagged by `isCaster: true`,
+which drives the INT-scaled pool, the starting mana potion and the select-screen `*`.
+Non-casters (`isCaster: false`) get a small **flat** pool from `mpBase`/`mpPerLevel`
+with no INT scaling — keep these low, ~1/level), `isCaster` (bool; optional — if
+omitted it defaults to whether `spells` is non-empty), `weapon` and `armor`
+(starting-gear ids), `spells` (array of starting spell ids, may be empty), `levelUpStat` (`STR DEX INT CON` — the
 attribute raised every other level; optional, defaults to `STR`), `prefersRanged`
 (bool, optional — a non-caster that still favours a bow for kiting, e.g. the
 Ranger), `moveSpeed` and `spellSpeed` (action-economy time a move / general action
