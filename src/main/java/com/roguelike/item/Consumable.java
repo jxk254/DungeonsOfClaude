@@ -23,4 +23,15 @@ public class Consumable extends Item {
 
     public Effect getEffect() { return effect; }
     public int getMagnitude() { return magnitude; }
+
+    /** True if this consumable is a read-scroll (vs. a quaffed potion) — drives the map glyph. */
+    public boolean isScroll() { return isScrollEffect(effect); }
+
+    /** Whether an effect belongs to a scroll ({@code ?}) rather than a potion ({@code !}). */
+    public static boolean isScrollEffect(Effect e) {
+        return switch (e) {
+            case TELEPORT, MAGIC_MAP, LIGHTNING_SCROLL, FIREBALL_SCROLL, FEAR, TORMENT -> true;
+            default -> false;
+        };
+    }
 }

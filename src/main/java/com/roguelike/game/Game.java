@@ -759,7 +759,7 @@ public class Game {
         }
         player.learnSpell(spell);
         player.getInventory().remove(index);
-        log.add("You study the tome and learn " + spell.name + "! Cast it with z.", MessageLog.MAGIC);
+        log.add("You study the tome and learn " + spell.name + "! Cast it with c.", MessageLog.MAGIC);
         endPlayerTurn();
     }
 
@@ -804,98 +804,84 @@ public class Game {
     }
 
     private void useConsumable(Consumable c, int index) {
+        // Targeted scrolls open the aiming cursor and are consumed on confirm.
+        if (c.getEffect() == Consumable.Effect.LIGHTNING_SCROLL
+                || c.getEffect() == Consumable.Effect.FIREBALL_SCROLL) {
+            beginScrollTargeting(c, index);
+            return;
+        }
+        // Everything else applies at once, is used up, and costs a turn.
+        applyConsumableEffect(c);
+        consume(c, index);
+        endPlayerTurn();
+    }
+
+    /** Apply an immediately-used consumable's effect and log it (the caller consumes it and spends the turn). */
+    private void applyConsumableEffect(Consumable c) {
         switch (c.getEffect()) {
             case HEAL -> {
                 player.heal(c.getMagnitude());
-                consume(c, index);
                 log.add("You drink the " + c.getName() + " and recover " + c.getMagnitude() + " HP.",
                         MessageLog.GOOD);
-                endPlayerTurn();
             }
             case FULL_HEAL -> {
                 player.fullHeal();
-                consume(c, index);
                 log.add("Vitality floods through you — fully restored!", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case RESTORE_MANA -> {
                 player.restoreMana(c.getMagnitude());
-                consume(c, index);
                 log.add("You drink the " + c.getName() + " and recover " + c.getMagnitude() + " MP.",
                         MessageLog.MAGIC);
-                endPlayerTurn();
             }
             case CURE_POISON -> {
                 player.curePoison();
-                consume(c, index);
                 log.add("The antidote cleanses the poison from your veins.", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case STRENGTH -> {
                 player.buffStrength(c.getMagnitude());
-                consume(c, index);
                 log.add("You feel mightier! (+" + c.getMagnitude() + " STR)", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case DEXTERITY -> {
                 player.buffDexterity(c.getMagnitude());
-                consume(c, index);
                 log.add("You feel nimbler! (+" + c.getMagnitude() + " DEX)", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case INTELLECT -> {
                 player.buffIntelligence(c.getMagnitude());
-                consume(c, index);
                 log.add("Your mind sharpens! (+" + c.getMagnitude() + " INT)", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case MAX_HP -> {
                 player.boostMaxHp(c.getMagnitude());
-                consume(c, index);
                 log.add("You feel more robust! (+" + c.getMagnitude() + " max HP)", MessageLog.GOOD);
-                endPlayerTurn();
             }
             case MAX_MP -> {
                 player.boostMaxMp(c.getMagnitude());
-                consume(c, index);
                 log.add("Your reserves deepen! (+" + c.getMagnitude() + " max MP)", MessageLog.MAGIC);
-                endPlayerTurn();
             }
             case EXPERIENCE -> {
-                consume(c, index);
                 log.add("Insight floods your mind. (+" + c.getMagnitude() + " xp)", MessageLog.MAGIC);
                 if (player.gainXp(c.getMagnitude())) {
                     log.add("You reach experience level " + player.getLevel() + "!", MessageLog.WARN);
                 }
-                endPlayerTurn();
             }
             case FEAR -> {
-                consume(c, index);
                 int n = confuseVisibleMonsters(6);
                 log.add(n > 0 ? "A wave of terror grips " + n + " nearby foe(s)!"
                         : "You read the scroll, but nothing is near.", MessageLog.MAGIC);
-                endPlayerTurn();
             }
             case TORMENT -> {
-                consume(c, index);
                 int n = tormentVisibleMonsters();
                 log.add(n > 0 ? "Agony wracks " + n + " nearby creature(s)!"
                         : "You read the scroll, but nothing is near.", MessageLog.MAGIC);
-                endPlayerTurn();
             }
             case TELEPORT -> {
-                consume(c, index);
                 teleportPlayer();
                 log.add("Reality twists and you are flung across the level!", MessageLog.MAGIC);
-                endPlayerTurn();
             }
             case MAGIC_MAP -> {
-                consume(c, index);
                 level.revealAll();
                 log.add("The layout of the level burns into your mind.", MessageLog.MAGIC);
-                endPlayerTurn();
             }
-            case LIGHTNING_SCROLL, FIREBALL_SCROLL -> beginScrollTargeting(c, index);
+            default -> { } // targeted scrolls are handled in useConsumable
         }
     }
 

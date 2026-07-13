@@ -87,8 +87,12 @@ public class Player extends Entity {
     /** Time cost to cast a spell (class spell speed). */
     public double spellSpeed() { return charClass.spellSpeed; }
 
-    /** Apply/refresh a melee-damage buff (e.g. Divine Aura). */
-    public void applyWeaponBuff(int amount, int turns) { weaponBuffAmount = amount; weaponBuffTurns = turns; }
+    /** Apply/refresh a melee-damage buff (e.g. Divine Aura): +amount for at least {@code turns}
+     *  turns. Duration extends rather than shortens, matching the other timed statuses. */
+    public void applyWeaponBuff(int amount, int turns) {
+        weaponBuffAmount = amount;
+        weaponBuffTurns = Math.max(weaponBuffTurns, turns);
+    }
     /** Bonus damage added to the player's melee strikes while a buff is active (0 if none). */
     public int weaponDamageBonus() { return weaponBuffTurns > 0 ? weaponBuffAmount : 0; }
     public int getWeaponBuffTurns() { return weaponBuffTurns; }
@@ -145,18 +149,22 @@ public class Player extends Entity {
     public void boostMaxHp(int amount) { maxHp += amount; hp += amount; }
     public void boostMaxMp(int amount) { maxMp += amount; mp += amount; }
 
-    // Constitution granted by trinkets adds to the max HP pool. Recomputed
-    // whenever equipment changes so the bonus is applied and removed cleanly.
-    private int trinketHpBonus = 0;
+    /**
+     * Effective max HP = the intrinsic pool (class base + level-ups + potions,
+     * held in the {@code maxHp} field) plus the CON granted by equipped trinkets
+     * (+3 HP per point). Computed on read, so it stays correct automatically as
+     * jewellery is equipped/removed — the same pull model as {@link #effConstitution()}.
+     */
+    @Override
+    public int getMaxHp() {
+        return super.getMaxHp() + equipment.trinketCon() * 3;
+    }
 
+    /** Clamp current HP after an equipment change, in case the max HP just dropped
+     *  (e.g. a CON trinket was removed). No cached state to reconcile any more. */
     public void refreshEquipmentBonuses() {
-        int target = equipment.trinketCon() * 3; // +3 max HP per point of CON from trinkets
-        int delta = target - trinketHpBonus;
-        trinketHpBonus = target;
-        maxHp += delta;
-        hp += delta;
-        if (hp > maxHp) hp = maxHp;
-        if (hp < 1) hp = 1;
+        int cap = getMaxHp();
+        if (hp > cap) hp = cap;
     }
 
     // Effective attributes = base stats + bonuses from equipped trinkets.
@@ -232,12 +240,12 @@ public class Player extends Entity {
 
     /** Full-heal used when descending stairs feels too generous; used sparingly. */
     public void fullHeal() {
-        hp = maxHp;
+        hp = getMaxHp();
         mp = maxMp;
     }
 
     public void restBetweenLevels() {
-        heal(maxHp / 4);
+        heal(getMaxHp() / 4);
         restoreMana(maxMp / 4);
     }
 }

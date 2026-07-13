@@ -28,7 +28,8 @@ public final class Combat {
             return;
         }
 
-        int roll = RNG.roll(1, 20) + attacker.attackPower();
+        int die = RNG.roll(1, 20);
+        int roll = die + attacker.attackPower();
         int target = 10 + defender.defensePower();
 
         boolean attackerIsPlayer = attacker instanceof Player;
@@ -39,7 +40,7 @@ public final class Combat {
             return;
         }
 
-        boolean crit = roll - attacker.attackPower() == 20;
+        boolean crit = die == 20; // a natural 20 always crits
         int damage = attacker.rollDamage();
         if (crit) damage *= 2;
         // A melee empowerment (e.g. Divine Aura) adds holy might to the player's

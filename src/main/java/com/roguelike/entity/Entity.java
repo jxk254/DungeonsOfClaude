@@ -49,7 +49,7 @@ public abstract class Entity {
     }
 
     public void heal(int amount) {
-        hp = Math.min(maxHp, hp + Math.max(0, amount));
+        hp = Math.min(getMaxHp(), hp + Math.max(0, amount));
     }
 
     public void applyPoison(int turns) { poisonTurns = Math.max(poisonTurns, turns); }

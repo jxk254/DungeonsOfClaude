@@ -111,7 +111,7 @@ public final class ItemRegistry {
 
     private static void consumable(String id, String name, Color color, Consumable.Effect effect,
                                    int magnitude, int value, int minDepth) {
-        char glyph = name.contains("Scroll") ? '?' : '!';
+        char glyph = Consumable.isScrollEffect(effect) ? '?' : '!';
         ITEMS.put(id, new Consumable(id, name, glyph, color, name, value, minDepth, effect, magnitude));
     }
 
