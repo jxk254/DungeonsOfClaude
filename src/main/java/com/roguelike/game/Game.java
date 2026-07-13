@@ -1,6 +1,7 @@
 package com.roguelike.game;
 
 import com.roguelike.combat.Combat;
+import com.roguelike.combat.SpellResolver;
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.Player;
 import com.roguelike.item.Armor;
@@ -986,7 +987,7 @@ public class Game {
 
     /** Intelligence sharpens spellcraft: the INT modifier adds to spell power. */
     private int spellPowerBonus() {
-        return Math.max(0, Player.statMod(player.effIntelligence()));
+        return SpellResolver.spellPower(player);
     }
 
     private void beginTargeting() {
@@ -1072,31 +1073,17 @@ public class Game {
             log.add("The spell fizzles against empty air.", MessageLog.DEFAULT);
             return;
         }
-        int intBonus = spellPowerBonus();
         for (Monster m : targets) {
+            // Effect (damage/drain-heal/status) is single-sourced in SpellResolver;
+            // the game owns the flavour text and the kill bookkeeping.
+            int dmg = SpellResolver.applyToTarget(player, spell, m);
             switch (spell.kind) {
-                case DAMAGE -> {
-                    int dmg = spell.roll() + intBonus;
-                    m.damage(dmg);
-                    log.add("The " + m.getName() + " takes " + dmg + " " + spell.damageType.label
-                            + " damage.", MessageLog.MAGIC);
-                }
-                case DRAIN -> {
-                    int dmg = spell.roll() + intBonus;
-                    m.damage(dmg);
-                    player.heal(dmg / 2);
-                    log.add("You drain " + dmg + " life from the " + m.getName() + ".", MessageLog.MAGIC);
-                }
-                case POISON -> {
-                    int dmg = spell.roll() + intBonus;
-                    m.damage(dmg);
-                    m.applyPoison(spell.statusTurns);
-                    log.add("The " + m.getName() + " is wracked with poison.", MessageLog.MAGIC);
-                }
-                case CONFUSE -> {
-                    m.applyConfusion(spell.statusTurns);
-                    log.add("The " + m.getName() + " staggers, confused.", MessageLog.MAGIC);
-                }
+                case DAMAGE -> log.add("The " + m.getName() + " takes " + dmg + " "
+                        + spell.damageType.label + " damage.", MessageLog.MAGIC);
+                case DRAIN -> log.add("You drain " + dmg + " life from the " + m.getName() + ".",
+                        MessageLog.MAGIC);
+                case POISON -> log.add("The " + m.getName() + " is wracked with poison.", MessageLog.MAGIC);
+                case CONFUSE -> log.add("The " + m.getName() + " staggers, confused.", MessageLog.MAGIC);
                 default -> { }
             }
             if (!m.isAlive()) onMonsterKilled(m);

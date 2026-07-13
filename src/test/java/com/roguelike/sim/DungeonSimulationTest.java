@@ -1,6 +1,7 @@
 package com.roguelike.sim;
 
 import com.roguelike.combat.Combat;
+import com.roguelike.combat.SpellResolver;
 import com.roguelike.entity.CharClass;
 import com.roguelike.entity.Monster;
 import com.roguelike.entity.Player;
@@ -336,19 +337,20 @@ class DungeonSimulationTest {
         if (best == null) return false;
 
         p.spendMana(best.mpCost);
-        int intBonus = Math.max(0, Player.statMod(p.effIntelligence()));
-        int dmg = best.roll() + intBonus;
-        target.damage(dmg);
-        if (best.kind == Spell.Kind.DRAIN) p.heal(dmg / 2);
+        // Effect math is single-sourced in SpellResolver (shared with the game), so the
+        // sim can't drift from real play. The main target's death is handled by the caller.
+        SpellResolver.applyToTarget(p, best, target);
 
-        // Area-of-effect spells splash onto a few other nearby foes at reduced
-        // damage — the caster's hallmark, but not a floor-wipe.
+        // Area-of-effect spells splash onto a few other nearby foes — the caster's
+        // hallmark, but not a floor-wipe. Each caught foe takes the full per-target
+        // effect (so an AoE drain heals per foe, a poison cloud poisons them all),
+        // matching how the game's resolveSpell handles everyone in the blast.
         if (best.isAreaEffect()) {
             int splashes = best.radius * 2; // radius 1 -> 2 extra foes, radius 2 -> 4
             for (Monster o : foes) {
                 if (splashes <= 0) break;
                 if (o == target || !o.isAlive()) continue;
-                o.damage(best.roll() + intBonus); // full blast damage to caught foes
+                SpellResolver.applyToTarget(p, best, o);
                 if (!o.isAlive()) slay(p, o, r, depth);
                 splashes--;
             }

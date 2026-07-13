@@ -39,25 +39,28 @@ levers, roughly in order of impact:
 
 Numbers below are from the latest 1,000-runs-per-combo sim (regenerate with
 `mvn test`), reflecting Halfling `moveSpeed` 1.20, the ~10% healing/curing-potion
-thinning, and universal spellcasting. The potion thinning cooled the whole field
-by ~10–15 wins (fewer emergency quaffs), most visibly on the potion-reliant brute
-melee builds; the top end still lands around ~25% with no runaway outlier.
+thinning, universal spellcasting, and the unified spell resolution (which correctly
+values poison AoE — see below). Overall mean holds ~99 with the top end around ~25%
+and no runaway outlier.
 
-- **Spread.** Overall **mean ~98 wins/1000 (10%)**, **median ~88 (9%)**. Viable
+- **Spread.** Overall **mean ~99 wins/1000 (10%)**, **median ~85 (9%)**. Viable
   builds range roughly **10–25%**; mismatches trail off toward zero.
-- **Every class is viable on its best race** — ceilings run from **Druid ~138 (Elf,
-  14%)** up to **Rogue ~254 (Halfling, 25%)**. Class homes: Assassin ~188 (Elf/Dwarf),
-  Barbarian ~188 (Dwarf), Bard ~252 (Human), Cleric ~147 (Elf), Knight ~196 (Dwarf),
-  Mage ~167 (Elf), Monk ~182 (Halfling), Necromancer ~167 (Elf), Paladin ~202
-  (Dwarf), Ranger ~200 (Halfling), Sorcerer ~181 (Elf), Warlock ~162 (Elf), Warrior
-  ~205 (Dwarf).
-- **Every race has a strong best combo** (~18–25%): Dwarf Warrior 205, Elf Bard 228,
-  Halfling Rogue 254, Human Bard 252, Orc Barbarian 185. The top four cluster at
-  205–254; no single dominant outlier.
-- **Identity homes hold:** brutes (Dwarf/Orc) → Warrior / Paladin / Knight /
-  Barbarian (~171–205); Elf → casters (Mage/Sorcerer/Necromancer/Warlock 162–181);
-  Halfling → nimble skirmishers (Rogue 254, Ranger 200, Monk 182, Assassin 160);
-  Human → flexible generalist (Bard 252, Monk 160).
+- **Every class is viable on its best race** — ceilings run from **Druid ~149 (Elf,
+  15%)** up to **Rogue ~256 (Halfling, 26%)**. Class homes: Assassin ~228 (Elf),
+  Barbarian ~192 (Dwarf), Bard ~231 (Human), Cleric ~149 (Elf), Knight ~199 (Dwarf),
+  Mage ~181 (Elf), Monk ~170 (Halfling), Necromancer ~167 (Elf), Paladin ~177
+  (Dwarf), Ranger ~221 (Halfling), Sorcerer ~174 (Elf), Warlock ~184 (Elf), Warrior
+  ~189 (Dwarf).
+- **Every race has a strong best combo** (~19–26%): Dwarf Knight/Barbarian ~192–199,
+  Elf Assassin 228, Halfling Rogue 256, Human Bard 231, Orc Knight 189. The top few
+  cluster at 221–256; no single dominant outlier.
+- **Identity homes hold:** brutes (Dwarf/Orc) → Knight / Barbarian / Warrior
+  (~174–199); Elf → casters + venom (Assassin 228, Warlock 184, Mage 181, Sorcerer
+  174, Necromancer 167); Halfling → nimble skirmishers (Rogue 256, Ranger 221, Monk
+  170); Human → flexible generalist (Bard 231, Assassin/Monk ~152–165).
+- **Poison AoE now valued correctly:** unifying spell resolution lifted Elf Assassin
+  (~188→228) and Elf Warlock (~162→184) because Poison Cloud's damage-over-time is
+  now modeled on every foe caught in the blast, as it always was in the real game.
 - **Distribution:** ~5 of 75 combos exceed 200 (>20%), ~34 land in the 80–200
   (8–20%) band, ~36 fall below 80 — those are the intended race/class mismatches.
 - **One zero-win combo:** Dwarf Ranger (0) — the worst possible fit (Dwarf DEX −2
@@ -70,7 +73,9 @@ The sim is a **reasonable model for *relative* balance, not a precise absolute
 win-rate predictor.** What's exact vs. simplified:
 
 **Faithful (shares real engine code):** combat (`Combat.attack` — hit/crit/damage/
-on-hit traits/Divine Aura/Shield), the action economy (speed clocks), XP/leveling,
+on-hit traits/Divine Aura/Shield), **spell effects** (`SpellResolver.applyToTarget`
+— the damage/drain-heal/poison/confuse math is single-sourced with the game, so
+they can't drift), the action economy (speed clocks), XP/leveling,
 25%-rest-between-floors, stat→derived math, spell-power (`+max(0, INT mod)`).
 The sim builds its loadout and mana from the **real generator/`Player`/`Equipment`**,
 so several recent rules are reflected automatically:
@@ -102,11 +107,15 @@ so several recent rules are reflected automatically:
   stat/XP-boost potions and offensive scrolls (fireball/lightning/fear/torment).
   Real players are a bit stronger than the sim shows — but ~uniformly, so relative
   ranking is largely unaffected.
-- **Poison spells** deal only their immediate damage in the sim (the damage-over-
-  time is dropped), so Poison Cloud / Cloudkill are **undervalued** — Assassin/
-  Warlock are probably a touch stronger in real play.
-- **AoE** hits a fixed target + `radius×2` extra foes at full damage (real game:
-  everyone within the radius of the aim tile — depends on clustering).
+- **Poison spells** now apply their poison status via `SpellResolver` and it ticks
+  during the target's own duel, so Poison Cloud is **valued correctly** (this lifted
+  Elf Assassin ~188→228 and Elf Warlock ~162→184 when spell resolution was unified —
+  they were previously undervalued). The remaining simplification: poison only ticks
+  while that monster is the one being fought, not continuously across a pack.
+- **AoE** hits a fixed target + `radius×2` extra foes, each taking the **full**
+  per-target effect (damage, and now drain-heal / poison too, matching the game's
+  `resolveSpell`). Real game: everyone within the radius of the aim tile — so the
+  sim's fixed splash count still abstracts away clustering.
 - **Player confusion** from CONFUSE monsters is ignored (sim slightly over-rates
   survival against them).
 - The sim assumes an **aggressive full-clear** of every floor (max XP, max risk); a
